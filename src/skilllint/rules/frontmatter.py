@@ -17,14 +17,21 @@ def _key_line(skill: Skill, key: str) -> int:
     """File line of a top-level frontmatter key, or line 1 when it is absent."""
     last_line = skill.frontmatter_end_line or 1
     lines = split_lines(skill.text)
+    # YAML allows quoted keys, so `"name": x` is the same key as `name: x`.
+    key_pattern = re.compile(rf"""(["']?){re.escape(key)}\1\s*:""")
     for number in range(2, last_line):
-        if lines[number - 1].startswith(f"{key}:"):
+        if key_pattern.match(lines[number - 1]):
             return number
     return 1
 
 
 def _has_usable_frontmatter(skill: Skill) -> bool:
     return skill.has_frontmatter and skill.parse_error is None
+
+
+def _is_missing(skill: Skill, key: str) -> bool:
+    """True when a key is absent or has an empty value such as `name:`."""
+    return skill.frontmatter.get(key) is None
 
 
 @rule("SL001", "no-frontmatter", Severity.ERROR, "SKILL.md has no YAML frontmatter")
@@ -41,7 +48,7 @@ def check_yaml_is_valid(skill: Skill) -> Iterator[Problem]:
 
 @rule("SL003", "missing-name", Severity.ERROR, "frontmatter is missing required field 'name'")
 def check_has_name(skill: Skill) -> Iterator[Problem]:
-    if _has_usable_frontmatter(skill) and "name" not in skill.frontmatter:
+    if _has_usable_frontmatter(skill) and _is_missing(skill, "name"):
         yield 1, "frontmatter is missing required field 'name'"
 
 
@@ -52,7 +59,7 @@ def check_has_name(skill: Skill) -> Iterator[Problem]:
     "frontmatter is missing required field 'description'",
 )
 def check_has_description(skill: Skill) -> Iterator[Problem]:
-    if _has_usable_frontmatter(skill) and "description" not in skill.frontmatter:
+    if _has_usable_frontmatter(skill) and _is_missing(skill, "description"):
         yield 1, "frontmatter is missing required field 'description'"
 
 
@@ -63,7 +70,7 @@ def check_has_description(skill: Skill) -> Iterator[Problem]:
     "name must be lowercase letters, digits and hyphens, at most 64 characters",
 )
 def check_name_format(skill: Skill) -> Iterator[Problem]:
-    if not _has_usable_frontmatter(skill) or "name" not in skill.frontmatter:
+    if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
         return
     name = str(skill.frontmatter["name"])
     if len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):
@@ -75,7 +82,7 @@ def check_name_format(skill: Skill) -> Iterator[Problem]:
 
 @rule("SL006", "name-folder-mismatch", Severity.WARNING, "name does not match the folder name")
 def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
-    if not _has_usable_frontmatter(skill) or "name" not in skill.frontmatter:
+    if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
         return
     name = str(skill.frontmatter["name"])
     if name != skill.folder.name:

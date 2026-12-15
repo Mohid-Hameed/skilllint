@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,7 +30,8 @@ class Skill:
 
     @property
     def folder(self) -> Path:
-        return self.path.parent
+        # A relative "SKILL.md" has an empty parent, so resolve it to get the folder's name.
+        return Path(os.path.abspath(self.path)).parent
 
     @property
     def has_frontmatter(self) -> bool:
