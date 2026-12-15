@@ -27,8 +27,8 @@ UNSAFE_CHARACTERS = frozenset("*?{}<>$[]()")
 # instead of rescanning the rest of the line from every "](". An optional <...> wrapper
 # and an optional "title" are both legal in a Markdown link target.
 LINK = re.compile(r"""\]\(\s*(?:<([^<>]+)>|<?([^()\[\s>]+)>?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
-# Quoted strings holding whitespace are paths with spaces, which are not candidates.
-QUOTED = re.compile(r"""(?<!\S)(["'])([^"']*)\1(?!\S)""")
+# A quoted string holding whitespace is one path with spaces, so it is not split into words.
+WORD = re.compile(r"""(?<!\S)(["'])([^"']*\s[^"']*)\1(?!\S)|\S+""")
 CODE_SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
 # Any indentation is accepted because fences nested in list items are indented further.
 # A backtick fence cannot have a backtick later on its line, or it is an inline span.
@@ -104,11 +104,16 @@ def _fence_refs(text: str, number: int) -> list[Ref]:
 
 
 def _path_candidates(text: str) -> list[str]:
-    unquoted = QUOTED.sub(lambda m: " " if m.group(2).split() != [m.group(2)] else m.group(0), text)
-    tokens = (
-        token.lstrip(LEADING_PUNCTUATION).rstrip(TRAILING_PUNCTUATION) for token in unquoted.split()
-    )
-    return [token for token in tokens if _looks_like_relative_path(token)]
+    candidates = []
+    for word in WORD.finditer(text):
+        quoted = word.group(2)
+        if quoted is not None:
+            candidate = quoted.strip()
+        else:
+            candidate = word.group().lstrip(LEADING_PUNCTUATION).rstrip(TRAILING_PUNCTUATION)
+        if _looks_like_relative_path(candidate):
+            candidates.append(candidate)
+    return candidates
 
 
 def _looks_like_relative_path(token: str) -> bool:

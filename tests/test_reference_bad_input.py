@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import os
 
 import pytest
@@ -34,8 +35,9 @@ def test_referenced_script_that_cannot_be_read_does_not_crash(tmp_path, capsys):
         exit_code, captured = check_without_crashing(skill, capsys)
     finally:
         script.chmod(0o644)
-    assert exit_code == 2 or "SL103" in captured.out
-    assert exit_code == 2 or str(script.name) in captured.out
+    assert exit_code == 2
+    assert captured.err.startswith("skilllint: cannot check ")
+    assert captured.err.strip().endswith("scripts/run.py: Permission denied")
 
 
 @needs_permissions
@@ -52,8 +54,9 @@ def test_reference_into_an_unreadable_bundled_folder_does_not_crash(tmp_path, ca
         exit_code, captured = check_without_crashing(skill, capsys)
     finally:
         scripts.chmod(0o755)
-    assert exit_code != 0
-    assert "scripts" in captured.err or "SL101" in captured.out
+    assert exit_code == 2
+    assert captured.err.strip().endswith("scripts/run.py: Permission denied")
+    assert "SL101" not in captured.out
 
 
 @needs_permissions
@@ -65,8 +68,9 @@ def test_skill_folder_that_cannot_be_listed_does_not_crash(tmp_path, capsys):
         exit_code, captured = check_without_crashing(skill, capsys)
     finally:
         folder.chmod(0o755)
-    assert exit_code != 0
-    assert "good" in captured.err or "SL1" in captured.out
+    assert exit_code == 2
+    assert captured.err.strip().endswith("good: Permission denied")
+    assert "SL101" not in captured.out
 
 
 def test_nul_character_in_a_referenced_path_is_just_a_missing_file(tmp_path, capsys):
@@ -119,3 +123,41 @@ def test_checking_a_bare_skill_md_from_inside_its_folder_still_finds_bundled_fil
     assert exit_code == 1
     assert "SL101 referenced file does not exist: scripts/convert.py" in out
     assert "SL104 bundled file is never referenced: assets/logo.txt" in out
+
+
+@needs_permissions
+def test_unreadable_script_in_one_skill_keeps_findings_of_the_others(tmp_path, capsys):
+    make_skill(
+        tmp_path,
+        "a-locked",
+        FRONTMATTER.replace("good", "a-locked") + "Run `python scripts/run.py`.\n",
+        {"scripts/run.py": "print(1)\n"},
+    )
+    make_skill(
+        tmp_path,
+        "b-open",
+        FRONTMATTER.replace("good", "b-open") + "Run `python scripts/gone.py`.\n",
+    )
+    script = tmp_path / "a-locked" / "scripts" / "run.py"
+    script.chmod(0)
+    try:
+        exit_code, captured = check_without_crashing(tmp_path, capsys)
+    finally:
+        script.chmod(0o644)
+    assert exit_code == 2
+    assert "SL101 referenced file does not exist: scripts/gone.py" in captured.out
+    assert "Checked 2 skills" in captured.out
+    assert captured.err.strip().endswith("scripts/run.py: Permission denied")
+
+
+def test_error_without_a_filename_names_the_skill_file(tmp_path, capsys, monkeypatch):
+    skill = make_skill(tmp_path, "good", FRONTMATTER)
+
+    def fail(skills):
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr("skilllint.cli.run_rules", fail)
+    exit_code, captured = check_without_crashing(skill, capsys)
+    assert exit_code == 2
+    assert captured.err.strip().endswith("SKILL.md: Input/output error")
+    assert "None" not in captured.err

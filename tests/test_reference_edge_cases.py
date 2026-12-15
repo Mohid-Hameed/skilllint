@@ -63,6 +63,21 @@ def test_existing_file_with_a_space_in_its_name_is_not_reported_missing(tmp_path
     assert reference_findings(tmp_path, body, files) == []
 
 
+def test_missing_quoted_path_with_a_space_is_reported(tmp_path):
+    body = 'Run `python "scripts/lost tool.py"`.\n'
+    assert reference_findings(tmp_path, body) == [
+        ("SL101", 5, "referenced file does not exist: scripts/lost tool.py")
+    ]
+
+
+def test_quoted_script_with_a_space_and_no_shebang_gets_sl103(tmp_path):
+    body = "```\npython 'scripts/my tool.py'\n```\n"
+    findings = reference_findings(tmp_path, body, {"scripts/my tool.py": "print(1)\n"})
+    assert [(rule_id, message) for rule_id, _, message in findings] == [
+        ("SL103", "script is not executable and has no shebang: scripts/my tool.py")
+    ]
+
+
 def test_unicode_paths_resolve_and_report_with_their_own_text(tmp_path):
     body = "Read `references/résumé.md` and `references/日本語.md`.\n"
     assert reference_findings(tmp_path, body, {"references/résumé.md": "x"}) == [

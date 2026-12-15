@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import errno
 import os
 import posixpath
+import stat
 from collections.abc import Iterator
+from pathlib import Path
 from urllib.parse import quote
 
 from skilllint.findings import Severity
@@ -15,6 +18,19 @@ BUNDLED_FOLDERS = ("scripts", "references", "assets")
 SCRIPT_SUFFIXES = (".sh", ".py")
 
 
+def _stat_or_none(path: Path) -> os.stat_result | None:
+    """Stat a path; only "no such file" style errors count as missing, others propagate."""
+    try:
+        return os.stat(path)
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return None
+    except OSError as error:
+        # A path component over the filesystem limit, or a symlink loop, can never name a file.
+        if error.errno in (errno.ENAMETOOLONG, errno.ELOOP):
+            return None
+        raise
+
+
 @rule("SL101", Severity.ERROR)
 def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
@@ -22,9 +38,13 @@ def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
     for ref in extract_refs(skill):
         normalized = posixpath.normpath(ref.path)
         first_part = normalized.split("/", 1)[0]
-        if normalized.startswith("/") or first_part == ".." or first_part not in top_level:
+        if normalized.startswith("/") or first_part == "..":
             continue
-        if not (folder / normalized).exists():
+        # Code and fenced tokens are often examples (`src/app.py`), so they are only checked
+        # when they point into the skill; a link is always meant to be bundled.
+        if ref.kind != "link" and first_part not in top_level:
+            continue
+        if _stat_or_none(folder / normalized) is None:
             yield ref.line, f"referenced file does not exist: {ref.path}"
 
 
@@ -52,7 +72,8 @@ def check_script_is_runnable(skill: Skill) -> Iterator[Problem]:
         ):
             continue
         script = folder / normalized
-        if not script.is_file() or os.access(script, os.X_OK):
+        status = _stat_or_none(script)
+        if status is None or not stat.S_ISREG(status.st_mode) or os.access(script, os.X_OK):
             continue
         with script.open("rb") as stream:
             has_shebang = stream.read(2) == b"#!"

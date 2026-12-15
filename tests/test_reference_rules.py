@@ -146,3 +146,11 @@ def test_report_builder_sample_reports_missing_script_and_unused_asset():
         ("SL104", "bundled file is never referenced: assets/logo.txt"),
         ("SL101", "referenced file does not exist: scripts/convert.py"),
     ]
+
+
+def test_sl101_reports_missing_link_targets_even_outside_known_folders(tmp_path):
+    body = "See [g](guide.md) and [a](docs/api.md).\n"
+    assert messages_for(tmp_path, body, "SL101") == [
+        (5, "referenced file does not exist: guide.md"),
+        (5, "referenced file does not exist: docs/api.md"),
+    ]
