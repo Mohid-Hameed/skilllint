@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from skilllint.skill import Skill
+
+KNOWN_EXTENSIONS = (
+    ".py",
+    ".sh",
+    ".js",
+    ".ts",
+    ".md",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".txt",
+    ".csv",
+    ".html",
+)
+# Brackets or parentheses left after trimming mean the token is Markdown or code syntax.
+UNSAFE_CHARACTERS = frozenset("*?{}<>$[]()")
+
+# Optional <...> wrapper and optional "title" are both legal in a Markdown link target.
+LINK = re.compile(r"""!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
+CODE_SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
+OPENING_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+# Leading dots are kept so that `../x.py` is not mistaken for `/x.py`.
+LEADING_PUNCTUATION = "\"'`(["
+TRAILING_PUNCTUATION = "\"'`.,;:)]"
+
+
+@dataclass(frozen=True)
+class Ref:
+    path: str
+    line: int
+    kind: str  # "link", "code" or "fence"
+
+
+def extract_refs(skill: Skill) -> list[Ref]:
+    """Collect file path candidates from the body, in file order."""
+    refs: list[Ref] = []
+    open_fence: str | None = None
+    for number, text in skill.body_lines:
+        if open_fence is None:
+            opening = OPENING_FENCE.match(text)
+            if opening:
+                open_fence = opening.group(1)
+                continue
+            refs.extend(_link_refs(text, number))
+            refs.extend(_code_span_refs(text, number))
+        elif _closes_fence(text, open_fence):
+            open_fence = None
+        else:
+            refs.extend(_fence_refs(text, number))
+    return refs
+
+
+def _closes_fence(text: str, opener: str) -> bool:
+    stripped = text.strip()
+    # A closing fence uses the same character, is at least as long, and has no info string.
+    return len(stripped) >= len(opener) and set(stripped) == {opener[0]}
+
+
+def _link_refs(text: str, number: int) -> list[Ref]:
+    refs = []
+    for found in LINK.finditer(text):
+        target = found.group(1)
+        if target.startswith("#") or SCHEME.match(target):
+            continue
+        target = target.split("#", 1)[0].split("?", 1)[0]
+        if target:
+            refs.append(Ref(target, number, "link"))
+    return refs
+
+
+def _code_span_refs(text: str, number: int) -> list[Ref]:
+    # Spans such as `python scripts/convert.py` hold a command, so each word is tested.
+    return [
+        Ref(candidate, number, "code")
+        for found in CODE_SPAN.finditer(text)
+        for candidate in _path_candidates(found.group(2))
+    ]
+
+
+def _fence_refs(text: str, number: int) -> list[Ref]:
+    return [Ref(candidate, number, "fence") for candidate in _path_candidates(text)]
+
+
+def _path_candidates(text: str) -> list[str]:
+    tokens = (
+        token.lstrip(LEADING_PUNCTUATION).rstrip(TRAILING_PUNCTUATION) for token in text.split()
+    )
+    return [token for token in tokens if _looks_like_relative_path(token)]
+
+
+def _looks_like_relative_path(token: str) -> bool:
+    if not token or token.startswith("-") or UNSAFE_CHARACTERS & set(token):
+        return False
+    if SCHEME.match(token) or urlsplit(token).netloc:
+        return False
+    return "/" in token or token.endswith(KNOWN_EXTENSIONS)
