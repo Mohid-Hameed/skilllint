@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -8,6 +9,8 @@ import yaml
 
 FENCE = "---"
 FRONTMATTER_FIRST_LINE = 2
+# YAML allows quoted keys, so `"name": x` is the same key as `name: x`.
+TOP_LEVEL_KEY = re.compile(r"""(["']?)([^\s"'#:][^"':]*)\1\s*:""")
 
 
 @dataclass(frozen=True)
@@ -21,14 +24,15 @@ class ParseError:
 @dataclass(frozen=True)
 class Skill:
     path: Path
+    # Kept for the reference and trigger rules, which read the Markdown body.
     text: str
     # None when the file has no complete frontmatter block.
     frontmatter_end_line: int | None
-    frontmatter: dict = field(default_factory=dict)
+    frontmatter: dict[str, object] = field(default_factory=dict)
     body_lines: tuple[tuple[int, str], ...] = ()
     parse_error: ParseError | None = None
-    # The file opens with `---` but no closing fence follows.
-    frontmatter_unclosed: bool = False
+    # File line of each top-level frontmatter key, for findings that point at a key.
+    key_lines: dict[str, int] = field(default_factory=dict)
 
     @property
     def folder(self) -> Path:
@@ -63,7 +67,6 @@ def parse_skill(path: Path) -> Skill:
             text=text,
             frontmatter_end_line=None,
             body_lines=tuple(enumerate(lines, start=1)),
-            frontmatter_unclosed=bool(lines) and lines[0].rstrip() == FENCE,
         )
 
     frontmatter, parse_error = _load_frontmatter("\n".join(lines[1:closing_index]))
@@ -74,6 +77,7 @@ def parse_skill(path: Path) -> Skill:
         frontmatter=frontmatter,
         body_lines=tuple(enumerate(lines[closing_index + 1 :], start=closing_index + 2)),
         parse_error=parse_error,
+        key_lines=_locate_keys(lines[1:closing_index]),
     )
 
 
@@ -86,7 +90,16 @@ def _find_closing_fence(lines: list[str]) -> int | None:
     return None
 
 
-def _load_frontmatter(source: str) -> tuple[dict, ParseError | None]:
+def _locate_keys(frontmatter_lines: list[str]) -> dict[str, int]:
+    key_lines: dict[str, int] = {}
+    for number, line in enumerate(frontmatter_lines, start=FRONTMATTER_FIRST_LINE):
+        found = TOP_LEVEL_KEY.match(line)
+        if found:
+            key_lines.setdefault(found.group(2).strip(), number)
+    return key_lines
+
+
+def _load_frontmatter(source: str) -> tuple[dict[str, object], ParseError | None]:
     try:
         loaded = yaml.safe_load(source)
     except yaml.YAMLError as error:

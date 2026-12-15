@@ -38,7 +38,6 @@ def test_unclosed_frontmatter_counts_as_missing(tmp_path):
     skill = parse_skill(make_skill(tmp_path, "open", "---\nname: x\n"))
 
     assert skill.frontmatter_end_line is None
-    assert skill.frontmatter_unclosed
     assert skill.frontmatter == {}
 
 
@@ -88,3 +87,10 @@ def test_empty_frontmatter_is_an_empty_mapping(tmp_path):
     assert skill.frontmatter == {}
     assert skill.parse_error is None
     assert skill.frontmatter_end_line == 2
+
+
+def test_key_lines_point_at_top_level_keys_including_quoted_ones(tmp_path):
+    text = '---\ndescription: |\n  name: not a key\n"name": x\nmetadata:\n  name: nested\n---\n'
+    skill = parse_skill(make_skill(tmp_path, "keys", text))
+
+    assert skill.key_lines == {"description": 2, "name": 4, "metadata": 5}

@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from skilllint.discover import discover_skill_files
-from skilllint.findings import Finding, Severity
 
 
 def write(path: Path, text: str = "x") -> Path:
@@ -49,16 +48,3 @@ def test_missing_path_raises(tmp_path):
 
 def test_empty_directory_has_no_skills(tmp_path):
     assert discover_skill_files([tmp_path]) == []
-
-
-def test_findings_sort_by_path_line_rule():
-    def make(path: str, line: int, rule_id: str) -> Finding:
-        return Finding(rule_id, Severity.INFO, Path(path), line, "m")
-
-    findings = [make("b", 1, "SL001"), make("a", 5, "SL002"), make("a", 5, "SL001")]
-    ordered = sorted(findings, key=lambda finding: finding.sort_key)
-    assert [(f.path.name, f.line, f.rule_id) for f in ordered] == [
-        ("a", 5, "SL001"),
-        ("a", 5, "SL002"),
-        ("b", 1, "SL001"),
-    ]

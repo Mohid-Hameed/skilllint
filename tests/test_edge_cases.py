@@ -2,16 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import make_skill
+from conftest import findings_for, make_skill
 
 from skilllint.cli import main
 from skilllint.output.text import render_text
 from skilllint.rules import run_rules
 from skilllint.skill import parse_skill
-
-
-def findings_for(tmp_path, text, folder="good"):
-    return run_rules([parse_skill(make_skill(tmp_path, folder, text))])
 
 
 def test_empty_file_reports_only_sl001(tmp_path):
@@ -42,10 +38,10 @@ def test_blank_name_and_description_count_as_missing(tmp_path):
     assert [f.rule_id for f in findings_for(tmp_path, text)] == ["SL003", "SL004"]
 
 
-def test_unclosed_frontmatter_has_its_own_message(tmp_path):
+def test_unclosed_frontmatter_is_reported_as_missing_frontmatter(tmp_path):
     [finding] = findings_for(tmp_path, "---\nname: good\ndescription: d\n")
     assert (finding.rule_id, finding.line) == ("SL001", 1)
-    assert finding.message == "frontmatter starts on line 1 but has no closing '---'"
+    assert finding.message == "SKILL.md has no YAML frontmatter"
 
 
 def test_symlinked_skill_folder_is_shown_at_its_own_path(tmp_path, monkeypatch):

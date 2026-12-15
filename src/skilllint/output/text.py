@@ -26,6 +26,6 @@ def _single_line(message: str) -> str:
 
 def _display_path(path: Path) -> Path:
     try:
-        return Path(os.path.abspath(path)).relative_to(Path(os.path.abspath(Path.cwd())))
+        return Path(os.path.abspath(path)).relative_to(Path.cwd())
     except ValueError:
         return path

@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-from conftest import make_skill
+from conftest import findings_for, make_skill
 
 from skilllint.rules import RULES, run_rules
 from skilllint.skill import parse_skill
 
 VALID = "---\nname: good\ndescription: Does a thing. Use when asked.\n---\nBody\n"
-
-
-def findings_for(tmp_path, text, folder="good"):
-    return run_rules([parse_skill(make_skill(tmp_path, folder, text))])
 
 
 def messages_for(tmp_path, text, rule_id, folder="good"):
@@ -70,8 +66,7 @@ def test_sl005_invalid_name_points_at_name_line(tmp_path):
     assert messages_for(tmp_path, text, "SL005") == [
         (
             3,
-            "name 'Bad_Name' must be lowercase letters and digits separated by single hyphens, "
-            "at most 64 characters",
+            "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters",
         )
     ]
 

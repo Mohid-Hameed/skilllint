@@ -89,3 +89,15 @@ def test_bad_command_lines_exit_two_with_usage_message(argv, capsys):
         main(argv)
     assert exit_info.value.code == 2
     assert "usage:" in capsys.readouterr().err
+
+
+def test_one_unreadable_skill_does_not_hide_findings_for_the_others(tmp_path, capsys):
+    make_skill(tmp_path, "a-binary", "")
+    (tmp_path / "a-binary" / "SKILL.md").write_bytes(b"\xff\xfe\x00bad")
+    make_skill(tmp_path, "b-broken", "---\ndescription: d\n---\n")
+    exit_code = main(["check", str(tmp_path)])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "a-binary" in captured.err
+    assert "SL003" in captured.out
+    assert "Checked 1 skills" in captured.out

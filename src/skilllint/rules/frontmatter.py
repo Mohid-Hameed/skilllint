@@ -5,24 +5,12 @@ from collections.abc import Iterator
 
 from skilllint.findings import Severity
 from skilllint.rules import Problem, rule
-from skilllint.skill import Skill, split_lines
+from skilllint.skill import Skill
 
 ALLOWED_KEYS = ("name", "description", "license", "allowed-tools", "metadata", "compatibility")
 NAME_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_NAME_LENGTH = 64
 MAX_DESCRIPTION_LENGTH = 1024
-
-
-def _key_line(skill: Skill, key: str) -> int:
-    """File line of a top-level frontmatter key, or line 1 when it is absent."""
-    last_line = skill.frontmatter_end_line or 1
-    lines = split_lines(skill.text)
-    # YAML allows quoted keys, so `"name": x` is the same key as `name: x`.
-    key_pattern = re.compile(rf"""(["']?){re.escape(key)}\1\s*:""")
-    for number in range(2, last_line):
-        if key_pattern.match(lines[number - 1]):
-            return number
-    return 1
 
 
 def _has_usable_frontmatter(skill: Skill) -> bool:
@@ -37,9 +25,7 @@ def _is_missing(skill: Skill, key: str) -> bool:
 
 @rule("SL001", Severity.ERROR)
 def check_has_frontmatter(skill: Skill) -> Iterator[Problem]:
-    if skill.frontmatter_unclosed:
-        yield 1, "frontmatter starts on line 1 but has no closing '---'"
-    elif not skill.has_frontmatter:
+    if not skill.has_frontmatter:
         yield 1, "SKILL.md has no YAML frontmatter"
 
 
@@ -68,9 +54,9 @@ def check_name_format(skill: Skill) -> Iterator[Problem]:
     name = str(skill.frontmatter["name"])
     if len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):
         yield (
-            _key_line(skill, "name"),
-            f"name '{name}' must be lowercase letters and digits separated by single hyphens, "
-            "at most 64 characters",
+            skill.key_lines.get("name", 1),
+            f"name '{name}' must be lowercase letters, digits and hyphens, "
+            f"at most {MAX_NAME_LENGTH} characters",
         )
 
 
@@ -81,7 +67,7 @@ def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
     name = str(skill.frontmatter["name"])
     if name != skill.folder.name:
         yield (
-            _key_line(skill, "name"),
+            skill.key_lines.get("name", 1),
             f"name '{name}' does not match folder name '{skill.folder.name}'",
         )
 
@@ -90,7 +76,7 @@ def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
 def check_description_length(skill: Skill) -> Iterator[Problem]:
     description = skill.frontmatter.get("description") if _has_usable_frontmatter(skill) else None
     if isinstance(description, str) and len(description) > MAX_DESCRIPTION_LENGTH:
-        yield _key_line(skill, "description"), "description is longer than 1024 characters"
+        yield skill.key_lines.get("description", 1), "description is longer than 1024 characters"
 
 
 @rule("SL008", Severity.INFO)
@@ -99,4 +85,4 @@ def check_known_keys(skill: Skill) -> Iterator[Problem]:
         return
     for key in skill.frontmatter:
         if key not in ALLOWED_KEYS:
-            yield _key_line(skill, str(key)), f"unknown frontmatter key '{key}'"
+            yield skill.key_lines.get(str(key), 1), f"unknown frontmatter key '{key}'"

@@ -32,17 +32,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return USAGE_ERROR
 
     skills = []
+    unreadable = 0
     for path in skill_files:
         try:
             skills.append(parse_skill(path))
         except OSError as error:
             print(f"skilllint: cannot read {path}: {error.strerror or error}", file=sys.stderr)
-            return USAGE_ERROR
+            unreadable += 1
         except UnicodeDecodeError as error:
             print(f"skilllint: {path} is not valid UTF-8 ({error.reason})", file=sys.stderr)
-            return USAGE_ERROR
+            unreadable += 1
 
     findings = run_rules(skills)
-    print(render_text(findings, len(skill_files)))
+    print(render_text(findings, len(skills)))
+    if unreadable:
+        return USAGE_ERROR
     has_errors = any(finding.severity is Severity.ERROR for finding in findings)
     return 1 if has_errors and not args.exit_zero else 0
