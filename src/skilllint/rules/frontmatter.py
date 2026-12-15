@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 from skilllint.findings import Severity
 from skilllint.rules import Problem, rule
-from skilllint.skill import Skill
+from skilllint.skill import Skill, split_lines
 
 ALLOWED_KEYS = ("name", "description", "license", "allowed-tools", "metadata", "compatibility")
 NAME_PATTERN = re.compile(r"[a-z0-9-]+")
@@ -16,7 +16,7 @@ MAX_DESCRIPTION_LENGTH = 1024
 def _key_line(skill: Skill, key: str) -> int:
     """File line of a top-level frontmatter key, or line 1 when it is absent."""
     last_line = skill.frontmatter_end_line or 1
-    lines = skill.text.splitlines()
+    lines = split_lines(skill.text)
     for number in range(2, last_line):
         if lines[number - 1].startswith(f"{key}:"):
             return number

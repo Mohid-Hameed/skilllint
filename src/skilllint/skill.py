@@ -36,10 +36,22 @@ class Skill:
         return self.frontmatter_end_line is not None
 
 
+def split_lines(text: str) -> list[str]:
+    """Split on LF and CRLF only, matching how editors number lines.
+
+    str.splitlines() also breaks on form feed and U+2028, which would shift every
+    later line number.
+    """
+    lines = [line.removesuffix("\r") for line in text.split("\n")]
+    if lines[-1] == "":
+        lines.pop()
+    return lines
+
+
 def parse_skill(path: Path) -> Skill:
     # utf-8-sig drops a leading BOM, which would otherwise hide the opening fence.
     text = path.read_text(encoding="utf-8-sig")
-    lines = text.splitlines()
+    lines = split_lines(text)
     closing_index = _find_closing_fence(lines)
     if closing_index is None:
         return Skill(
