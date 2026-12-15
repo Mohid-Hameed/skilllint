@@ -22,10 +22,17 @@ KNOWN_EXTENSIONS = (
 # Brackets or parentheses left after trimming mean the token is Markdown or code syntax.
 UNSAFE_CHARACTERS = frozenset("*?{}<>$[]()")
 
-# Optional <...> wrapper and optional "title" are both legal in a Markdown link target.
-LINK = re.compile(r"""!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
+# Matching starts at "](" so the link text, which may hold a nested image, is never
+# scanned. The target excludes "(" and "[" so a long run of unclosed links fails fast
+# instead of rescanning the rest of the line from every "](". An optional <...> wrapper
+# and an optional "title" are both legal in a Markdown link target.
+LINK = re.compile(r"""\]\(\s*<?([^()\[\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
+# Quoted strings holding whitespace are paths with spaces, which are not candidates.
+QUOTED = re.compile(r"""(?<!\S)(["'])([^"']*)\1(?!\S)""")
 CODE_SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
-OPENING_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# Any indentation is accepted because fences nested in list items are indented further.
+# A backtick fence cannot have a backtick later on its line, or it is an inline span.
+OPENING_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # Leading dots are kept so that `../x.py` is not mistaken for `/x.py`.
 LEADING_PUNCTUATION = "\"'`(["
@@ -55,7 +62,13 @@ def extract_refs(skill: Skill) -> list[Ref]:
             open_fence = None
         else:
             refs.extend(_fence_refs(text, number))
-    return refs
+    return _without_repeats(refs)
+
+
+def _without_repeats(refs: list[Ref]) -> list[Ref]:
+    # `[`scripts/a.py`](scripts/a.py)` names one file in a link and in code; one finding is enough.
+    linked = {(ref.path, ref.line) for ref in refs if ref.kind == "link"}
+    return [ref for ref in refs if ref.kind == "link" or (ref.path, ref.line) not in linked]
 
 
 def _closes_fence(text: str, opener: str) -> bool:
@@ -90,8 +103,9 @@ def _fence_refs(text: str, number: int) -> list[Ref]:
 
 
 def _path_candidates(text: str) -> list[str]:
+    unquoted = QUOTED.sub(lambda m: " " if m.group(2).split() != [m.group(2)] else m.group(0), text)
     tokens = (
-        token.lstrip(LEADING_PUNCTUATION).rstrip(TRAILING_PUNCTUATION) for token in text.split()
+        token.lstrip(LEADING_PUNCTUATION).rstrip(TRAILING_PUNCTUATION) for token in unquoted.split()
     )
     return [token for token in tokens if _looks_like_relative_path(token)]
 
