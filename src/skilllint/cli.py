@@ -43,7 +43,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"skilllint: {path} is not valid UTF-8 ({error.reason})", file=sys.stderr)
             unreadable += 1
 
-    findings = run_rules(skills)
+    try:
+        findings = run_rules(skills)
+    except OSError as error:
+        # Reference rules touch bundled files; a permission problem there has no sensible
+        # finding, so stop with the offending path instead of a traceback.
+        print(
+            f"skilllint: cannot check {error.filename}: {error.strerror or error}", file=sys.stderr
+        )
+        return USAGE_ERROR
     print(render_text(findings, len(skills)))
     if unreadable:
         return USAGE_ERROR
