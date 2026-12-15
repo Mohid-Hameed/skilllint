@@ -38,3 +38,7 @@ Exit codes:
 | SL006 | warning | `name` differs from the folder name |
 | SL007 | error | `description` is over 1024 characters |
 | SL008 | info | Unknown key (allowed: name, description, license, allowed-tools, metadata, compatibility) |
+| SL101 | error | A file referenced from SKILL.md does not exist in the skill folder |
+| SL102 | error | A link target escapes the skill folder (`../` or an absolute path) |
+| SL103 | warning | A referenced `.sh` or `.py` file has no exec bit and no `#!` first line |
+| SL104 | info | A file under `scripts/`, `references/` or `assets/` is never referenced in SKILL.md |

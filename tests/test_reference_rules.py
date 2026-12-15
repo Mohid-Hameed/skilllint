@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from conftest import make_skill
@@ -84,9 +85,64 @@ def test_sl102_ignores_paths_in_code(tmp_path):
     assert messages_for(tmp_path, body, "SL102") == []
 
 
-def test_report_builder_sample_reports_only_the_missing_script():
+def test_sl103_reports_script_without_exec_bit_or_shebang(tmp_path):
+    body = "Run `python scripts/plain.py` and `bash scripts/plain.sh`.\n"
+    files = {"scripts/plain.py": "print(1)\n", "scripts/plain.sh": "echo hi\n"}
+    assert messages_for(tmp_path, body, "SL103", files) == [
+        (5, "script is not executable and has no shebang: scripts/plain.py"),
+        (5, "script is not executable and has no shebang: scripts/plain.sh"),
+    ]
+
+
+def test_sl103_accepts_shebang_or_exec_bit(tmp_path):
+    body = "Run `scripts/a.py` and `scripts/b.sh`.\n"
+    files = {"scripts/a.py": "#!/usr/bin/env python3\n", "scripts/b.sh": "echo hi\n"}
+    skill_path = make_skill(tmp_path, "good", FRONTMATTER + body, files)
+    os.chmod(skill_path.parent / "scripts/b.sh", 0o755)
+    findings = run_rules([parse_skill(skill_path)])
+    assert [f for f in findings if f.rule_id == "SL103"] == []
+
+
+def test_sl103_flags_file_after_exec_bit_is_removed(tmp_path):
+    skill_path = make_skill(
+        tmp_path, "good", FRONTMATTER + "Run `scripts/b.sh`.\n", {"scripts/b.sh": "echo\n"}
+    )
+    script = skill_path.parent / "scripts/b.sh"
+    os.chmod(script, 0o755)
+    os.chmod(script, 0o644)
+    findings = run_rules([parse_skill(skill_path)])
+    assert [f.line for f in findings if f.rule_id == "SL103"] == [5]
+
+
+def test_sl103_ignores_missing_and_non_script_files(tmp_path):
+    body = "Run `scripts/missing.py`, read `references/a.md`, and `scripts/tool.js`.\n"
+    files = {"references/a.md": "x", "scripts/tool.js": "x"}
+    assert messages_for(tmp_path, body, "SL103", files) == []
+
+
+def test_sl104_reports_unreferenced_bundled_files(tmp_path):
+    body = "Run `python scripts/build.py`.\n"
+    files = {
+        "scripts/build.py": "#!/usr/bin/env python3\n",
+        "assets/logo.txt": "x",
+        "references/deep/notes.md": "x",
+        "other/ignored.txt": "x",
+    }
+    assert messages_for(tmp_path, body, "SL104", files) == [
+        (1, "bundled file is never referenced: references/deep/notes.md"),
+        (1, "bundled file is never referenced: assets/logo.txt"),
+    ]
+
+
+def test_sl104_accepts_files_mentioned_anywhere_in_the_text(tmp_path):
+    body = "Logo lives at assets/logo.txt for reports.\n"
+    assert messages_for(tmp_path, body, "SL104", {"assets/logo.txt": "x"}) == []
+
+
+def test_report_builder_sample_reports_missing_script_and_unused_asset():
     sample = Path(__file__).parent.parent / "samples/references/report-builder/SKILL.md"
     findings = [f for f in run_rules([parse_skill(sample)]) if f.rule_id.startswith("SL1")]
     assert [(f.rule_id, f.message) for f in findings] == [
-        ("SL101", "referenced file does not exist: scripts/convert.py")
+        ("SL104", "bundled file is never referenced: assets/logo.txt"),
+        ("SL101", "referenced file does not exist: scripts/convert.py"),
     ]
