@@ -43,4 +43,4 @@ def run_rules(skills: Iterable[Skill]) -> list[Finding]:
 
 
 # Imported last so the decorator above exists when the rule modules register themselves.
-from skilllint.rules import frontmatter  # noqa: E402,F401
+from skilllint.rules import frontmatter, references  # noqa: E402,F401
