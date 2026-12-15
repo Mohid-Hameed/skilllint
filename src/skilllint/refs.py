@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from skilllint.skill import Skill
 
@@ -26,7 +26,7 @@ UNSAFE_CHARACTERS = frozenset("*?{}<>$[]()")
 # scanned. The target excludes "(" and "[" so a long run of unclosed links fails fast
 # instead of rescanning the rest of the line from every "](". An optional <...> wrapper
 # and an optional "title" are both legal in a Markdown link target.
-LINK = re.compile(r"""\]\(\s*<?([^()\[\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
+LINK = re.compile(r"""\]\(\s*(?:<([^<>]+)>|<?([^()\[\s>]+)>?)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)""")
 # Quoted strings holding whitespace are paths with spaces, which are not candidates.
 QUOTED = re.compile(r"""(?<!\S)(["'])([^"']*)\1(?!\S)""")
 CODE_SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
@@ -80,10 +80,11 @@ def _closes_fence(text: str, opener: str) -> bool:
 def _link_refs(text: str, number: int) -> list[Ref]:
     refs = []
     for found in LINK.finditer(text):
-        target = found.group(1)
+        target = found.group(1) or found.group(2)
         if target.startswith("#") or SCHEME.match(target):
             continue
-        target = target.split("#", 1)[0].split("?", 1)[0]
+        # %20 is how a link spells a space, so decode to get the real file name.
+        target = unquote(target.split("#", 1)[0].split("?", 1)[0])
         if target:
             refs.append(Ref(target, number, "link"))
     return refs

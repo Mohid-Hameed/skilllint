@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import posixpath
 from collections.abc import Iterator
+from urllib.parse import quote
 
 from skilllint.findings import Severity
 from skilllint.refs import extract_refs
@@ -44,7 +45,11 @@ def check_script_is_runnable(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
     for ref in extract_refs(skill):
         normalized = posixpath.normpath(ref.path)
-        if not normalized.endswith(SCRIPT_SUFFIXES) or normalized.startswith(("/", "..")):
+        if (
+            not normalized.endswith(SCRIPT_SUFFIXES)
+            or normalized.startswith("/")
+            or normalized.split("/", 1)[0] == ".."
+        ):
             continue
         script = folder / normalized
         if not script.is_file() or os.access(script, os.X_OK):
@@ -64,5 +69,5 @@ def check_bundled_file_is_referenced(skill: Skill) -> Iterator[Problem]:
             if not path.is_file():
                 continue
             relative = path.relative_to(folder).as_posix()
-            if relative not in skill.text:
+            if relative not in skill.text and quote(relative) not in skill.text:
                 yield 1, f"bundled file is never referenced: {relative}"
