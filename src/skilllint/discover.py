@@ -26,9 +26,14 @@ def discover_skill_files(paths: Iterable[Path]) -> list[Path]:
     return sorted(found.values())
 
 
+def _raise(error: OSError) -> None:
+    raise error
+
+
 def _walk_directory(root: Path) -> list[Path]:
     skill_files = []
-    for directory, subdirectories, filenames in os.walk(root):
+    # os.walk ignores unreadable directories by default, which would report 0 skills.
+    for directory, subdirectories, filenames in os.walk(root, onerror=_raise):
         subdirectories[:] = [name for name in subdirectories if name not in SKIPPED_DIRECTORIES]
         if SKILL_FILENAME in filenames:
             skill_files.append(Path(directory) / SKILL_FILENAME)

@@ -90,6 +90,10 @@ def _load_frontmatter(source: str) -> tuple[dict, ParseError | None]:
         line = mark.line + FRONTMATTER_FIRST_LINE if mark else FRONTMATTER_FIRST_LINE
         message = getattr(error, "problem", None) or str(error)
         return {}, ParseError(message, line)
+    except ValueError as error:
+        # PyYAML resolves 2024-13-45 as a timestamp, then fails to construct it with a
+        # plain ValueError that carries no position.
+        return {}, ParseError(str(error), FRONTMATTER_FIRST_LINE)
     if loaded is None:
         return {}, None
     if not isinstance(loaded, dict):

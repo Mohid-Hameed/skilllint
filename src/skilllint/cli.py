@@ -27,7 +27,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         skill_files = discover_skill_files(Path(path) for path in args.paths)
-    except (FileNotFoundError, ValueError) as error:
+    except (OSError, ValueError) as error:
         print(f"skilllint: {error}", file=sys.stderr)
         return USAGE_ERROR
 
@@ -35,6 +35,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in skill_files:
         try:
             skills.append(parse_skill(path))
+        except OSError as error:
+            print(f"skilllint: cannot read {path}: {error.strerror or error}", file=sys.stderr)
+            return USAGE_ERROR
         except UnicodeDecodeError as error:
             print(f"skilllint: {path} is not valid UTF-8 ({error.reason})", file=sys.stderr)
             return USAGE_ERROR
