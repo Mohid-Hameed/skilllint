@@ -68,7 +68,11 @@ def test_sl004_missing_description(tmp_path):
 def test_sl005_invalid_name_points_at_name_line(tmp_path):
     text = "---\ndescription: Does a thing.\nname: Bad_Name\n---\n"
     assert messages_for(tmp_path, text, "SL005") == [
-        (3, "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters")
+        (
+            3,
+            "name 'Bad_Name' must be lowercase letters and digits separated by single hyphens, "
+            "at most 64 characters",
+        )
     ]
 
 

@@ -12,7 +12,8 @@ from conftest import make_skill
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOOD_SKILL = "---\nname: {name}\ndescription: Does one thing well.\n---\n\n# Body\n"
 SL005_MESSAGE = (
-    "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters"
+    "name 'Bad_Name' must be lowercase letters and digits separated by single hyphens, "
+    "at most 64 characters"
 )
 
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from conftest import make_skill
 
 from skilllint.cli import main
@@ -23,9 +25,35 @@ def test_empty_frontmatter_without_trailing_newline_misses_both_required_fields(
 
 
 def test_name_of_exactly_64_characters_is_valid(tmp_path):
-    name = "a" * 63 + "-"
+    name = "a" * 64
     text = f"---\nname: {name}\ndescription: Does a thing.\n---\n"
     assert findings_for(tmp_path, text, folder=name) == []
+
+
+def test_name_with_leading_trailing_or_doubled_hyphens_is_invalid(tmp_path):
+    for name in ("-pdf", "pdf-", "a--b", "-"):
+        text = f"---\nname: '{name}'\ndescription: Does a thing.\n---\n"
+        findings = findings_for(tmp_path, text, folder=name.strip("-") or "x")
+        assert "SL005" in [f.rule_id for f in findings], name
+
+
+def test_blank_name_and_description_count_as_missing(tmp_path):
+    text = "---\nname: ''\ndescription: '   '\n---\n"
+    assert [f.rule_id for f in findings_for(tmp_path, text)] == ["SL003", "SL004"]
+
+
+def test_unclosed_frontmatter_has_its_own_message(tmp_path):
+    [finding] = findings_for(tmp_path, "---\nname: good\ndescription: d\n")
+    assert (finding.rule_id, finding.line) == ("SL001", 1)
+    assert finding.message == "frontmatter starts on line 1 but has no closing '---'"
+
+
+def test_symlinked_skill_folder_is_shown_at_its_own_path(tmp_path, monkeypatch):
+    real = make_skill(tmp_path, "real-skill", "# none\n").parent
+    (tmp_path / "linked").symlink_to(real, target_is_directory=True)
+    monkeypatch.chdir(tmp_path)
+    report = render_text(run_rules([parse_skill(Path("linked") / "SKILL.md")]), 1)
+    assert report.startswith("linked/SKILL.md:1:")
 
 
 def test_description_limit_counts_characters_not_bytes(tmp_path):
@@ -37,7 +65,7 @@ def test_description_limit_counts_characters_not_bytes(tmp_path):
 
 def test_unicode_line_separator_does_not_shift_reported_line(tmp_path):
     # U+2028 is not a line break in editors, so `name` is still on file line 3.
-    text = '---\ndescription: "Does a thing."\nname: Bad_Name\n---\n'
+    text = '---\ndescription: "Does a thing."\nname: Bad_Name\n---\n'
     [finding] = [f for f in findings_for(tmp_path, text) if f.rule_id == "SL005"]
     assert finding.line == 3
 
@@ -59,6 +87,7 @@ def test_name_with_embedded_newline_keeps_one_line_per_finding(tmp_path):
 def test_unreadable_encoding_does_not_crash_the_command(tmp_path, capsys):
     skill_path = make_skill(tmp_path, "good", "placeholder")
     skill_path.write_bytes(b"---\nname: good\ndescription: \xff\xfe broken\n---\n")
-    assert main(["check", str(tmp_path)]) in (1, 2)
+    assert main(["check", str(tmp_path)]) == 2
     captured = capsys.readouterr()
-    assert "good" in captured.out + captured.err
+    assert str(skill_path) in captured.err
+    assert "is not valid UTF-8" in captured.err

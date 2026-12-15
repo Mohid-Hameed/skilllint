@@ -38,6 +38,7 @@ def test_unclosed_frontmatter_counts_as_missing(tmp_path):
     skill = parse_skill(make_skill(tmp_path, "open", "---\nname: x\n"))
 
     assert skill.frontmatter_end_line is None
+    assert skill.frontmatter_unclosed
     assert skill.frontmatter == {}
 
 

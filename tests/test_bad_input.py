@@ -18,9 +18,9 @@ def test_yaml_value_that_fails_to_construct_is_reported_not_raised(tmp_path, cap
     )
     exit_code = main(["check", str(skill)])
     captured = capsys.readouterr()
-    assert exit_code in (1, 2)
+    assert exit_code == 1
     assert "Traceback" not in captured.err
-    assert "SL002" in captured.out or captured.err.strip()
+    assert "SKILL.md:2: error SL002" in captured.out
 
 
 def test_nul_character_in_frontmatter_is_an_invalid_yaml_finding(tmp_path, capsys):

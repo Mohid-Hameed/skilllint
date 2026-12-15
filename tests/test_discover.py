@@ -51,17 +51,6 @@ def test_empty_directory_has_no_skills(tmp_path):
     assert discover_skill_files([tmp_path]) == []
 
 
-def test_severity_ordering():
-    assert Severity.ERROR > Severity.WARNING > Severity.INFO
-    assert Severity.WARNING >= Severity.WARNING
-    assert Severity.INFO <= Severity.WARNING
-    assert sorted([Severity.INFO, Severity.ERROR, Severity.WARNING]) == [
-        Severity.INFO,
-        Severity.WARNING,
-        Severity.ERROR,
-    ]
-
-
 def test_findings_sort_by_path_line_rule():
     def make(path: str, line: int, rule_id: str) -> Finding:
         return Finding(rule_id, Severity.INFO, Path(path), line, "m")

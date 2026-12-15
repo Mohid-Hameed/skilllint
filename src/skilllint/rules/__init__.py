@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from skilllint.findings import Finding, Severity
 from skilllint.skill import Skill
 
-# A rule reports (line, message) pairs; run_rules attaches the rule id, severity and path.
-# That keeps severity in one place, so config overrides can change it later.
+# A rule reports (line, message) pairs; run_rules attaches the rule id, severity and path,
+# so each rule states its severity once, in its decorator.
 Problem = tuple[int, str]
 SkillCheck = Callable[[Skill], Iterable[Problem]]
 
@@ -15,22 +15,18 @@ SkillCheck = Callable[[Skill], Iterable[Problem]]
 @dataclass(frozen=True)
 class Rule:
     id: str
-    slug: str
     severity: Severity
-    summary: str
     check: SkillCheck
 
 
 RULES: dict[str, Rule] = {}
 
 
-def rule(
-    rule_id: str, slug: str, severity: Severity, summary: str
-) -> Callable[[SkillCheck], SkillCheck]:
+def rule(rule_id: str, severity: Severity) -> Callable[[SkillCheck], SkillCheck]:
     def register(check: SkillCheck) -> SkillCheck:
         if rule_id in RULES:
             raise ValueError(f"rule {rule_id} is registered twice")
-        RULES[rule_id] = Rule(rule_id, slug, severity, summary, check)
+        RULES[rule_id] = Rule(rule_id, severity, check)
         return check
 
     return register

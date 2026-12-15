@@ -27,6 +27,8 @@ class Skill:
     frontmatter: dict = field(default_factory=dict)
     body_lines: tuple[tuple[int, str], ...] = ()
     parse_error: ParseError | None = None
+    # The file opens with `---` but no closing fence follows.
+    frontmatter_unclosed: bool = False
 
     @property
     def folder(self) -> Path:
@@ -61,6 +63,7 @@ def parse_skill(path: Path) -> Skill:
             text=text,
             frontmatter_end_line=None,
             body_lines=tuple(enumerate(lines, start=1)),
+            frontmatter_unclosed=bool(lines) and lines[0].rstrip() == FENCE,
         )
 
     frontmatter, parse_error = _load_frontmatter("\n".join(lines[1:closing_index]))
