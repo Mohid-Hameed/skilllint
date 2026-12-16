@@ -159,7 +159,9 @@ def test_error_without_a_filename_names_the_skill_file(tmp_path, capsys, monkeyp
         raise OSError(errno.EIO, "Input/output error")
         yield
 
-    failing_rule = Rule("SL999", "always-fails", Severity.ERROR, "Always fails", fail)
+    failing_rule = Rule(
+        "SL999", "always-fails", Severity.ERROR, "Always fails", "Test only.", "None.", fail
+    )
     monkeypatch.setitem(RULES, "SL999", failing_rule)
     exit_code, captured = check_without_crashing(skill, capsys)
     assert exit_code == 2

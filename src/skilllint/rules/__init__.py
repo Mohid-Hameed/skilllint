@@ -21,6 +21,8 @@ class Rule:
     slug: str
     severity: Severity
     summary: str
+    rationale: str
+    fix: str
     check: SkillCheck
 
 
@@ -30,6 +32,8 @@ class SetRule:
     slug: str
     severity: Severity
     summary: str
+    rationale: str
+    fix: str
     check: SetCheck
 
 
@@ -43,22 +47,22 @@ def _claim(rule_id: str) -> None:
 
 
 def rule(
-    rule_id: str, slug: str, severity: Severity, summary: str
+    rule_id: str, slug: str, severity: Severity, summary: str, rationale: str, fix: str
 ) -> Callable[[SkillCheck], SkillCheck]:
     def register(check: SkillCheck) -> SkillCheck:
         _claim(rule_id)
-        RULES[rule_id] = Rule(rule_id, slug, severity, summary, check)
+        RULES[rule_id] = Rule(rule_id, slug, severity, summary, rationale, fix, check)
         return check
 
     return register
 
 
 def set_rule(
-    rule_id: str, slug: str, severity: Severity, summary: str
+    rule_id: str, slug: str, severity: Severity, summary: str, rationale: str, fix: str
 ) -> Callable[[SetCheck], SetCheck]:
     def register(check: SetCheck) -> SetCheck:
         _claim(rule_id)
-        SET_RULES[rule_id] = SetRule(rule_id, slug, severity, summary, check)
+        SET_RULES[rule_id] = SetRule(rule_id, slug, severity, summary, rationale, fix, check)
         return check
 
     return register
@@ -95,13 +99,20 @@ def run_rules(
     return sorted(findings, key=lambda finding: finding.sort_key)
 
 
-def describe_rules() -> list[RuleDescription]:
-    registered = sorted(
+def all_rules() -> list[Rule | SetRule]:
+    return sorted(
         [*RULES.values(), *SET_RULES.values()], key=lambda registered_rule: registered_rule.id
     )
+
+
+def find_rule(rule_id: str) -> Rule | SetRule | None:
+    return RULES.get(rule_id) or SET_RULES.get(rule_id)
+
+
+def describe_rules() -> list[RuleDescription]:
     return [
         RuleDescription(registered_rule.id, registered_rule.slug, registered_rule.summary)
-        for registered_rule in registered
+        for registered_rule in all_rules()
     ]
 
 

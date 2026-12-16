@@ -62,7 +62,15 @@ def _description(skill: Skill) -> str | None:
     return None
 
 
-@rule("SL201", "description-too-short", Severity.WARNING, "description has fewer than 8 words")
+@rule(
+    "SL201",
+    "description-too-short",
+    Severity.WARNING,
+    "description has fewer than 8 words",
+    "A very short description gives the agent too little to match against a request, "
+    "so the skill is rarely picked.",
+    "Write at least 8 words that name the task, the input and the output.",
+)
 def check_description_length_in_words(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
@@ -76,7 +84,15 @@ def check_description_length_in_words(skill: Skill) -> Iterator[Problem]:
         )
 
 
-@rule("SL202", "vague-description", Severity.WARNING, "description uses vague wording")
+@rule(
+    "SL202",
+    "vague-description",
+    Severity.WARNING,
+    "description uses vague wording",
+    "Phrases such as 'helps with' or 'etc' fit almost any request, so the agent cannot "
+    "tell when the skill applies.",
+    "Replace the vague phrase with the concrete tasks, file types or tools the skill handles.",
+)
 def check_description_wording(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
@@ -94,6 +110,9 @@ def check_description_wording(skill: Skill) -> Iterator[Problem]:
     "no-trigger-clause",
     Severity.INFO,
     "description has no trigger clause such as 'Use when'",
+    "Agents pick a skill by matching the request to its description; a 'Use when' clause "
+    "names the situations that should trigger it.",
+    "Add a sentence such as 'Use when the user asks to merge or split PDF files.'",
 )
 def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
@@ -133,9 +152,12 @@ def jaccard(first: frozenset[str], second: frozenset[str]) -> float:
 
 @set_rule(
     "SL204",
-    "overlapping-description",
+    "trigger-overlap",
     Severity.WARNING,
     "description overlaps with another skill's",
+    "When two descriptions share most of their words, the agent may pick the wrong skill "
+    "or neither.",
+    "Reword each description to name what is distinct about its skill, or merge the two skills.",
 )
 def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
     described = [

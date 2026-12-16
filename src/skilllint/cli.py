@@ -10,7 +10,7 @@ from skilllint.findings import Finding, Severity, Summary
 from skilllint.output.json_out import render_json
 from skilllint.output.sarif import render_sarif
 from skilllint.output.text import render_text
-from skilllint.rules import describe_rules, run_rules
+from skilllint.rules import Rule, SetRule, all_rules, describe_rules, find_rule, run_rules
 from skilllint.skill import Skill, parse_skill
 from skilllint.suppress import apply_suppressions
 
@@ -43,7 +43,25 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help=f"config file (default: nearest {CONFIG_NAME} above the first path)",
     )
+    subcommands.add_parser("rules", help="list every rule")
+    explain = subcommands.add_parser("explain", help="explain one rule")
+    explain.add_argument("rule_id", metavar="RULE_ID", help="rule to explain, such as SL204")
     return parser
+
+
+def list_rules() -> str:
+    return "\n".join(
+        f"{rule.id} {rule.slug} {rule.severity.value} {rule.summary}" for rule in all_rules()
+    )
+
+
+def explain_rule(rule: Rule | SetRule) -> str:
+    return (
+        f"{rule.id} {rule.slug} ({rule.severity.value})\n\n"
+        f"{rule.summary}\n\n"
+        f"Why it matters: {rule.rationale}\n\n"
+        f"How to fix: {rule.fix}"
+    )
 
 
 def render(findings: list[Finding], summary: Summary, output_format: str) -> str:
@@ -62,6 +80,16 @@ def fails(findings: list[Finding], threshold: Severity | None) -> bool:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "rules":
+        print(list_rules())
+        return 0
+    if args.command == "explain":
+        found = find_rule(args.rule_id.upper())
+        if found is None:
+            print(f"skilllint: unknown rule {args.rule_id}", file=sys.stderr)
+            return USAGE_ERROR
+        print(explain_rule(found))
+        return 0
     try:
         skill_files = discover_skill_files(Path(path) for path in args.paths)
     except (OSError, ValueError) as error:
