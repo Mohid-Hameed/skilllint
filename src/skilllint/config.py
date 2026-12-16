@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import errno
+import stat
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
@@ -49,12 +51,18 @@ def find_config(checked_paths: Iterable[Path]) -> Path | None:
 
 def load_config(path: Path) -> Config:
     try:
+        # Opening a named pipe blocks until a writer appears.
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise OSError(errno.EINVAL, "not a regular file", str(path))
         with path.open("rb") as handle:
             table = tomllib.load(handle)
     except OSError as error:
         raise ConfigError(f"cannot read config {path}: {error.strerror or error}") from error
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise ConfigError(f"invalid config {path}: {error}") from error
+    except RecursionError as error:
+        # tomllib parses nested arrays recursively and has no depth limit.
+        raise ConfigError(f"invalid config {path}: values are nested too deeply") from error
 
     unknown_keys = sorted(set(table) - set(KNOWN_KEYS))
     if unknown_keys:
