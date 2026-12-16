@@ -58,7 +58,7 @@ def test_git_checkout_reports_trigger_reference_and_frontmatter_findings_togethe
         "description has no trigger clause such as 'Use when ...'",
         "skills/rooms/SKILL.md:3: warning SL204 "
         "description overlaps with skill 'Wrong' (similarity 0.88)",
-        "Checked 5 skills: 1 errors, 5 warnings",
+        "Checked 5 skills: 1 errors, 5 warnings, 0 suppressed",
     ]
 
 
@@ -83,7 +83,7 @@ def test_overlap_is_found_between_skills_given_as_separate_path_arguments(tmp_pa
     assert completed.stdout.splitlines() == [
         "team-b/pdf-helper/SKILL.md:3: warning SL204 "
         "description overlaps with skill 'pdf-tools' (similarity 1.00)",
-        "Checked 3 skills: 0 errors, 1 warnings",
+        "Checked 3 skills: 0 errors, 1 warnings, 0 suppressed",
     ]
 
 
@@ -96,7 +96,7 @@ def test_overlap_line_follows_a_folded_description_key(tmp_path):
 
     assert completed.stdout.splitlines() == [
         "pdf-b/SKILL.md:3: warning SL204 description overlaps with skill 'pdf-a' (similarity 1.00)",
-        "Checked 2 skills: 0 errors, 1 warnings",
+        "Checked 2 skills: 0 errors, 1 warnings, 0 suppressed",
     ]
 
 
@@ -119,7 +119,7 @@ def test_documented_overlap_demo_prints_the_sl204_line_exactly_once():
         "samples/overlap/pdf-tools/SKILL.md:3: warning SL204 "
         "description overlaps with skill 'pdf-helper' (similarity 0.92)"
     ]
-    assert lines[-1] == "Checked 2 skills: 0 errors, 1 warnings"
+    assert lines[-1] == "Checked 2 skills: 0 errors, 1 warnings, 0 suppressed"
 
 
 def test_samples_run_together_report_each_colliding_pair_once_on_the_later_path():
@@ -127,6 +127,10 @@ def test_samples_run_together_report_each_colliding_pair_once_on_the_later_path(
 
     trigger_lines = [line for line in completed.stdout.splitlines() if " SL2" in line]
     assert trigger_lines == [
+        "samples/configured/notes-skill/SKILL.md:3: warning SL201 "
+        "description is too short to trigger reliably (3 words, want at least 8)",
+        "samples/configured/notes-skill/SKILL.md:3: info SL203 "
+        "description has no trigger clause such as 'Use when ...'",
         "samples/overlap/pdf-helper/SKILL.md:3: warning SL204 "
         "description overlaps with skill 'samples/frontmatter/pdf-tools' (similarity 0.92)",
         "samples/overlap/pdf-tools/SKILL.md:3: warning SL204 "

@@ -120,11 +120,12 @@ def test_json_summary_matches_the_findings_and_the_text_summary_line(checkout):
         "errors": by_severity.count("error"),
         "warnings": by_severity.count("warning"),
         "infos": by_severity.count("info"),
+        "suppressed": 0,
     }
     assert document["summary"]["errors"] > 0 and document["summary"]["infos"] > 0
     assert summary_line == (
         f"Checked 5 skills: {document['summary']['errors']} errors, "
-        f"{document['summary']['warnings']} warnings"
+        f"{document['summary']['warnings']} warnings, 0 suppressed"
     )
     assert json_run.stdout == json.dumps(document, indent=2, sort_keys=True) + "\n"
 

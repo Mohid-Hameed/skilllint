@@ -54,7 +54,7 @@ def test_project_tree_reports_every_problem_in_order_and_skips_vendored_folders(
         "name 'Bad_Name' does not match folder name 'scratch'",
         ".claude/skills/scratch/SKILL.md:4: info SL008 unknown frontmatter key 'owner'",
         "skills/long/SKILL.md:3: error SL007 description is longer than 1024 characters",
-        "Checked 4 skills: 3 errors, 1 warnings",
+        "Checked 4 skills: 3 errors, 1 warnings, 0 suppressed",
     ]
 
 
@@ -64,7 +64,7 @@ def test_checking_from_inside_a_skill_folder_does_not_misreport_the_folder_name(
 
     completed = run_skilllint(skill_path.parent, *args)
 
-    assert completed.stdout == "Checked 1 skills: 0 errors, 0 warnings\n"
+    assert completed.stdout == "Checked 1 skills: 0 errors, 0 warnings, 0 suppressed\n"
     assert completed.returncode == 0
 
 
@@ -82,7 +82,7 @@ def test_warnings_and_info_print_but_do_not_fail_the_run(tmp_path):
         "renamed-dir/SKILL.md:2: warning SL006 "
         "name 'pdf-tools' does not match folder name 'renamed-dir'",
         "renamed-dir/SKILL.md:4: info SL008 unknown frontmatter key 'owner'",
-        "Checked 1 skills: 0 errors, 1 warnings",
+        "Checked 1 skills: 0 errors, 1 warnings, 0 suppressed",
     ]
 
 
@@ -105,7 +105,7 @@ def test_crlf_file_reports_correct_lines_and_no_carriage_returns(tmp_path):
     assert "\r" not in completed.stdout
     lines = completed.stdout.splitlines()
     assert lines[0].startswith("scratch/SKILL.md:4: error SL002 frontmatter is not valid YAML: ")
-    assert lines[-1] == "Checked 1 skills: 1 errors, 0 warnings"
+    assert lines[-1] == "Checked 1 skills: 1 errors, 0 warnings, 0 suppressed"
     assert len(lines) == 2
 
 
@@ -119,7 +119,7 @@ def test_overlapping_arguments_and_outside_paths_are_reported_once(tmp_path):
 
     assert completed.stdout.splitlines() == [
         "broken/SKILL.md:1: error SL003 frontmatter is missing required field 'name'",
-        "Checked 1 skills: 1 errors, 0 warnings",
+        "Checked 1 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
     completed = run_skilllint(project, str(outside))
@@ -127,7 +127,7 @@ def test_overlapping_arguments_and_outside_paths_are_reported_once(tmp_path):
     assert completed.stdout.splitlines() == [
         f"{outside / 'other' / 'SKILL.md'}:1: error SL004 "
         "frontmatter is missing required field 'description'",
-        "Checked 1 skills: 1 errors, 0 warnings",
+        "Checked 1 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
 
@@ -138,7 +138,7 @@ def test_documented_demo_on_the_frontmatter_samples():
     assert completed.stdout.splitlines() == [
         "samples/frontmatter/broken-name/SKILL.md:1: error SL003 "
         "frontmatter is missing required field 'name'",
-        "Checked 2 skills: 1 errors, 0 warnings",
+        "Checked 2 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
 

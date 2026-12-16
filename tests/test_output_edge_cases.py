@@ -75,7 +75,7 @@ def test_message_with_newlines_quotes_and_unicode_round_trips_in_both_formats():
     finding = Finding("SL005", Severity.ERROR, Path("a") / "SKILL.md", 3, message)
     rules = [RuleDescription("SL005", "bad-name", "Name is invalid")]
 
-    json_message = json.loads(render_json([finding], Summary.of([finding], 1)))["findings"][0]
+    json_message = json.loads(render_json([finding], Summary.of([finding], 1, 0)))["findings"][0]
     sarif_result = json.loads(render_sarif([finding], rules))["runs"][0]["results"][0]
 
     assert json_message["message"] == message
@@ -89,9 +89,15 @@ def test_json_counts_match_the_findings_for_a_large_number_of_findings():
         for severity in (Severity.ERROR, Severity.WARNING, Severity.INFO)
     ]
 
-    document = json.loads(render_json(findings, Summary.of(findings, skills=1500)))
+    document = json.loads(render_json(findings, Summary.of(findings, skills=1500, suppressed=0)))
 
-    assert document["summary"] == {"skills": 1500, "errors": 1500, "warnings": 1500, "infos": 1500}
+    assert document["summary"] == {
+        "skills": 1500,
+        "errors": 1500,
+        "warnings": 1500,
+        "infos": 1500,
+        "suppressed": 0,
+    }
     assert len(document["findings"]) == 4500
     assert document["findings"][0]["path"] == "skills/s0/SKILL.md"
 

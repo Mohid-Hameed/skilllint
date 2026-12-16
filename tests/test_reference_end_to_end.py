@@ -76,7 +76,7 @@ def test_git_checkout_with_two_skills_prints_every_reference_problem_in_order(tm
         "reference escapes the skill folder: ../shared/notes.md",
         ".claude/skills/report-builder/SKILL.md:15: warning SL103 "
         "script is not executable and has no shebang: scripts/clean.sh",
-        "Checked 2 skills: 4 errors, 2 warnings",
+        "Checked 2 skills: 4 errors, 2 warnings, 0 suppressed",
     ]
 
 
@@ -98,10 +98,10 @@ def test_script_without_shebang_warns_until_it_gets_the_exec_bit(tmp_path):
     assert warned.stdout.splitlines() == [
         "runner/SKILL.md:5: warning SL103 script is not executable and has no shebang: "
         "scripts/task.sh",
-        "Checked 1 skills: 0 errors, 1 warnings",
+        "Checked 1 skills: 0 errors, 1 warnings, 0 suppressed",
     ]
     assert fixed.returncode == 0
-    assert fixed.stdout == "Checked 1 skills: 0 errors, 0 warnings\n"
+    assert fixed.stdout == "Checked 1 skills: 0 errors, 0 warnings, 0 suppressed\n"
 
 
 def test_each_skill_resolves_references_against_its_own_folder_not_the_working_directory(
@@ -131,7 +131,7 @@ def test_each_skill_resolves_references_against_its_own_folder_not_the_working_d
     assert completed.returncode == 1
     assert completed.stdout.splitlines() == [
         "no-script/SKILL.md:5: error SL101 referenced file does not exist: scripts/only-here.py",
-        "Checked 2 skills: 1 errors, 0 warnings",
+        "Checked 2 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
 
@@ -151,7 +151,7 @@ def test_reference_lines_stay_correct_with_bom_crlf_and_unicode_separators(tmp_p
     assert completed.stdout.splitlines() == [
         "crlf/SKILL.md:9: error SL101 referenced file does not exist: scripts/gone.py",
         "crlf/SKILL.md:11: error SL101 referenced file does not exist: scripts/gone-too.py",
-        "Checked 1 skills: 2 errors, 0 warnings",
+        "Checked 1 skills: 2 errors, 0 warnings, 0 suppressed",
     ]
 
 
@@ -164,7 +164,7 @@ def test_documented_demo_on_the_reference_samples():
         "bundled file is never referenced: assets/logo.txt",
         "samples/references/report-builder/SKILL.md:10: error SL101 "
         "referenced file does not exist: scripts/convert.py",
-        "Checked 1 skills: 1 errors, 0 warnings",
+        "Checked 1 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
 
@@ -181,7 +181,7 @@ def test_missing_target_in_an_angle_bracket_link_with_spaces_is_reported(tmp_pat
 
     assert completed.stdout.splitlines() == [
         "spaced/SKILL.md:5: error SL101 referenced file does not exist: references/lost guide.md",
-        "Checked 1 skills: 1 errors, 0 warnings",
+        "Checked 1 skills: 1 errors, 0 warnings, 0 suppressed",
     ]
 
 
@@ -196,7 +196,7 @@ def test_percent_encoded_link_to_an_existing_file_with_a_space_is_not_reported(t
 
     completed = run_skilllint(tmp_path)
 
-    assert completed.stdout == "Checked 1 skills: 0 errors, 0 warnings\n"
+    assert completed.stdout == "Checked 1 skills: 0 errors, 0 warnings, 0 suppressed\n"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs POSIX file modes")
@@ -214,5 +214,5 @@ def test_script_in_a_top_level_folder_starting_with_two_dots_is_still_checked(tm
     assert completed.stdout.splitlines() == [
         "dotted/SKILL.md:5: warning SL103 script is not executable and has no shebang: "
         "..tools/go.sh",
-        "Checked 1 skills: 0 errors, 1 warnings",
+        "Checked 1 skills: 0 errors, 1 warnings, 0 suppressed",
     ]

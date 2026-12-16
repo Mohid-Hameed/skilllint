@@ -5,6 +5,7 @@ from pathlib import Path
 from conftest import GOOD_DESCRIPTION, findings_for, make_skill
 
 from skilllint.cli import main
+from skilllint.findings import Summary
 from skilllint.output.text import render_text
 from skilllint.rules import run_rules
 from skilllint.skill import parse_skill
@@ -48,7 +49,8 @@ def test_symlinked_skill_folder_is_shown_at_its_own_path(tmp_path, monkeypatch):
     real = make_skill(tmp_path, "real-skill", "# none\n").parent
     (tmp_path / "linked").symlink_to(real, target_is_directory=True)
     monkeypatch.chdir(tmp_path)
-    report = render_text(run_rules([parse_skill(Path("linked") / "SKILL.md")]), 1)
+    findings = run_rules([parse_skill(Path("linked") / "SKILL.md")])
+    report = render_text(findings, Summary.of(findings, 1, 0))
     assert report.startswith("linked/SKILL.md:1:")
 
 
@@ -77,7 +79,7 @@ def test_name_with_embedded_newline_keeps_one_line_per_finding(tmp_path):
     text = '---\nname: "bad\\nname"\ndescription: Does a thing.\n---\n'
     findings = findings_for(tmp_path, text)
     assert len(findings) >= 1
-    report_lines = render_text(findings, 1).splitlines()
+    report_lines = render_text(findings, Summary.of(findings, 1, 0)).splitlines()
     assert len(report_lines) == len(findings) + 1
 
 

@@ -20,7 +20,7 @@ def test_version_flag_prints_version(capsys):
 
 def test_check_prints_empty_summary(capsys, tmp_path):
     assert main(["check", str(tmp_path)]) == 0
-    assert capsys.readouterr().out.strip() == "Checked 0 skills: 0 errors, 0 warnings"
+    assert capsys.readouterr().out.strip() == "Checked 0 skills: 0 errors, 0 warnings, 0 suppressed"
 
 
 def test_broken_sample_exits_one_and_reports_sl003(capsys):
@@ -29,7 +29,7 @@ def test_broken_sample_exits_one_and_reports_sl003(capsys):
     assert SL003_MESSAGE in output
     assert "broken-name" in output
     assert "pdf-tools" not in output
-    assert "Checked 2 skills: 1 errors, 0 warnings" in output
+    assert "Checked 2 skills: 1 errors, 0 warnings, 0 suppressed" in output
 
 
 def test_exit_zero_still_prints_findings(capsys):
@@ -39,7 +39,7 @@ def test_exit_zero_still_prints_findings(capsys):
 
 def test_valid_sample_exits_zero(capsys):
     assert main(["check", str(SAMPLES / "pdf-tools")]) == 0
-    assert capsys.readouterr().out.strip() == "Checked 1 skills: 0 errors, 0 warnings"
+    assert capsys.readouterr().out.strip() == "Checked 1 skills: 0 errors, 0 warnings, 0 suppressed"
 
 
 def test_overlap_sample_reports_sl204_once_on_the_later_skill(capsys):
@@ -105,7 +105,13 @@ def test_json_format_prints_the_documented_document(capsys):
     assert main(["check", str(REFERENCE_SAMPLES), "--format", "json", "--exit-zero"]) == 0
     document = json.loads(capsys.readouterr().out)
     assert document["version"] == 1
-    assert document["summary"] == {"skills": 1, "errors": 1, "warnings": 0, "infos": 1}
+    assert document["summary"] == {
+        "skills": 1,
+        "errors": 1,
+        "warnings": 0,
+        "infos": 1,
+        "suppressed": 0,
+    }
     assert [finding["rule"] for finding in document["findings"]] == ["SL104", "SL101"]
     assert all("\\" not in finding["path"] for finding in document["findings"])
 

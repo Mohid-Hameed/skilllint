@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skilllint import __version__
+from skilllint.config import CONFIG_NAME, Config, ConfigError, find_config, load_config
 from skilllint.discover import discover_skill_files
 from skilllint.findings import Finding, Severity, Summary
 from skilllint.output.json_out import render_json
@@ -11,6 +12,7 @@ from skilllint.output.sarif import render_sarif
 from skilllint.output.text import render_text
 from skilllint.rules import describe_rules, run_rules
 from skilllint.skill import Skill, parse_skill
+from skilllint.suppress import apply_suppressions
 
 USAGE_ERROR = 2
 FORMATS = ("text", "json", "sarif")
@@ -36,15 +38,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest severity that makes the exit code 1 (default: error)",
     )
     check.add_argument("--exit-zero", action="store_true", help="alias for --fail-on never")
+    check.add_argument(
+        "--config",
+        type=Path,
+        help=f"config file (default: nearest {CONFIG_NAME} above the first path)",
+    )
     return parser
 
 
-def render(findings: list[Finding], skills: int, output_format: str) -> str:
+def render(findings: list[Finding], summary: Summary, output_format: str) -> str:
     if output_format == "json":
-        return render_json(findings, Summary.of(findings, skills))
+        return render_json(findings, summary)
     if output_format == "sarif":
         return render_sarif(findings, describe_rules())
-    return render_text(findings, skills)
+    return render_text(findings, summary)
 
 
 def fails(findings: list[Finding], threshold: Severity | None) -> bool:
@@ -58,6 +65,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         skill_files = discover_skill_files(Path(path) for path in args.paths)
     except (OSError, ValueError) as error:
+        print(f"skilllint: {error}", file=sys.stderr)
+        return USAGE_ERROR
+
+    try:
+        config_path = args.config or find_config(Path(path) for path in args.paths)
+        config = load_config(config_path) if config_path else Config()
+    except (OSError, ConfigError) as error:
         print(f"skilllint: {error}", file=sys.stderr)
         return USAGE_ERROR
 
@@ -81,8 +95,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"skilllint: cannot check {culprit}: {error.strerror or error}", file=sys.stderr)
         unreadable += 1
 
-    findings = run_rules(skills, report_unreadable)
-    print(render(findings, len(skills), args.format))
+    findings, suppressed = apply_suppressions(
+        config.apply(run_rules(skills, report_unreadable)), skills
+    )
+    summary = Summary.of(findings, len(skills), suppressed)
+    print(render(findings, summary, args.format))
     if unreadable:
         return USAGE_ERROR
     threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]
