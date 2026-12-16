@@ -27,9 +27,12 @@ class _Silenced:
                 if not directive["next"]:
                     self.whole_file |= rule_ids
                     continue
-                target = next((n for n, later in lines[index + 1 :] if later.strip()), None)
-                if target is not None:
-                    self.by_line[target] |= rule_ids
+                # Indexing, not slicing: copying the tail per comment is quadratic.
+                for position in range(index + 1, len(lines)):
+                    number, later = lines[position]
+                    if later.strip():
+                        self.by_line[number] |= rule_ids
+                        break
 
     def covers(self, finding: Finding) -> bool:
         silenced = self.whole_file | self.by_line.get(finding.line, set())
