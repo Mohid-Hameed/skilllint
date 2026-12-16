@@ -90,7 +90,12 @@ def check_has_description(skill: Skill) -> Iterator[Problem]:
 def check_name_format(skill: Skill) -> Iterator[Problem]:
     if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
         return
-    name = str(skill.frontmatter["name"])
+    raw_name = skill.frontmatter["name"]
+    if isinstance(raw_name, list | dict):
+        # Echoing a collection would copy it into the report; aliases can expand to megabytes.
+        yield skill.key_lines.get("name", 1), "name must be a string, not a list or mapping"
+        return
+    name = str(raw_name)
     if len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):
         yield (
             skill.key_lines.get("name", 1),
@@ -111,7 +116,10 @@ def check_name_format(skill: Skill) -> Iterator[Problem]:
 def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
     if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
         return
-    name = str(skill.frontmatter["name"])
+    raw_name = skill.frontmatter["name"]
+    if isinstance(raw_name, list | dict):
+        return
+    name = str(raw_name)
     if name != skill.folder.name:
         yield (
             skill.key_lines.get("name", 1),

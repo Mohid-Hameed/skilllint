@@ -84,12 +84,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(list_rules())
         return 0
     if args.command == "explain":
-        found = find_rule(args.rule_id.upper())
+        # str.upper() folds characters such as "ſ" into ASCII letters, so only fold ASCII input.
+        found = find_rule(args.rule_id.upper()) if args.rule_id.isascii() else None
         if found is None:
             print(f"skilllint: unknown rule {args.rule_id}", file=sys.stderr)
             return USAGE_ERROR
         print(explain_rule(found))
         return 0
+    if any(path == "" for path in args.paths):
+        print("skilllint: path must not be empty", file=sys.stderr)
+        return USAGE_ERROR
     try:
         skill_files = discover_skill_files(Path(path) for path in args.paths)
     except (OSError, ValueError) as error:
