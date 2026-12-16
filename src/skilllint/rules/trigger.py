@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Iterator
 from itertools import combinations
 
-from skilllint.findings import Severity
+from skilllint.findings import Severity, display_path
 from skilllint.rules import Problem, SetProblem, rule, set_rule
 from skilllint.skill import Skill
 
@@ -36,13 +37,19 @@ STOPWORDS = frozenset(
 )
 WORD_PATTERN = re.compile(r"[^\W\d_]{3,}")
 
-# Whole-word match, so "etc" does not fire inside "etcd" and "things" not inside "anything".
-VAGUE_PATTERN = re.compile(
-    r"(?<!\w)("
-    + "|".join(r"\s+".join(map(re.escape, phrase.split())) for phrase in VAGUE_PHRASES)
-    + r")(?!\w)",
-    re.IGNORECASE,
-)
+
+def _whole_word_alternatives(phrases: tuple[str, ...]) -> str:
+    return (
+        r"(?<!\w)("
+        + "|".join(r"\s+".join(map(re.escape, phrase.split())) for phrase in phrases)
+        + r")(?!\w)"
+    )
+
+
+# Whole-word match, so "etc" does not fire inside "etcd" and "use when" not inside "because when".
+VAGUE_PATTERN = re.compile(_whole_word_alternatives(VAGUE_PHRASES), re.IGNORECASE)
+
+TRIGGER_PATTERN = re.compile(_whole_word_alternatives(TRIGGER_CLAUSES), re.IGNORECASE)
 
 
 def _description(skill: Skill) -> str | None:
@@ -87,12 +94,18 @@ def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
         return
-    lowered = " ".join(description.lower().split())
-    if not any(clause in lowered for clause in TRIGGER_CLAUSES):
+    if not TRIGGER_PATTERN.search(description):
         yield (
             skill.key_line("description"),
             "description has no trigger clause such as 'Use when ...'",
         )
+
+
+def _skill_label(skill: Skill, folder_names: Counter[str]) -> str:
+    """Folder name, or the printed folder path when another checked skill has the same name."""
+    if folder_names[skill.folder.name] == 1:
+        return skill.folder.name
+    return str(display_path(skill.folder))
 
 
 def tokenize(text: str) -> frozenset[str]:
@@ -116,6 +129,7 @@ def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
         for skill in sorted(skills, key=lambda skill: str(skill.path))
         if (text := _description(skill)) is not None
     ]
+    folder_names = Counter(skill.folder.name for skill in skills)
     # Same string order as Finding.sort_key, so the finding sits on the later printed skill.
     for (earlier, earlier_words), (later, later_words) in combinations(described, 2):
         similarity = jaccard(earlier_words, later_words)
@@ -123,6 +137,6 @@ def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
             yield (
                 later,
                 later.key_line("description"),
-                f"description overlaps with skill '{earlier.folder.name}' "
+                f"description overlaps with skill '{_skill_label(earlier, folder_names)}' "
                 f"(similarity {similarity:.2f})",
             )

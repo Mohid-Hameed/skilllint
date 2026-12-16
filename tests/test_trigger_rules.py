@@ -66,6 +66,11 @@ def test_sl203_accepts_clause_across_a_line_fold(tmp_path):
     assert messages_for(tmp_path, description, "SL203") == []
 
 
+def test_sl203_requires_whole_words(tmp_path):
+    for text in ("Runs because when files change", "Fixes an excuse for delays in reports"):
+        assert len(messages_for(tmp_path, f"description: {text}", "SL203")) == 1, text
+
+
 def test_trigger_rules_stay_quiet_when_description_is_missing_or_not_text(tmp_path):
     for description in ("description:", "description: 42", "other: value"):
         findings = findings_for(tmp_path, skill_text(description), folder="good")
@@ -119,3 +124,18 @@ def test_sl204_reports_only_the_colliding_pair_once_on_the_later_path(tmp_path):
 
 def test_sl204_ignores_skills_without_a_usable_description(tmp_path):
     assert overlap_findings(tmp_path, {"one": "''", "two": "''"}) == []
+
+
+def test_sl204_names_the_other_skill_by_path_when_folder_names_repeat(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    text = "Extract text and tables from PDF files. Use when the user reads PDF."
+    skills = [
+        parse_skill(make_skill(tmp_path, folder, f"---\nname: x\ndescription: {text}\n---\n"))
+        for folder in ("team-a/pdf", "team-b/pdf", "other/unique")
+    ]
+    messages = [f.message for f in run_rules(skills) if f.rule_id == "SL204"]
+    assert messages == [
+        "description overlaps with skill 'unique' (similarity 1.00)",
+        "description overlaps with skill 'unique' (similarity 1.00)",
+        "description overlaps with skill 'team-a/pdf' (similarity 1.00)",
+    ]

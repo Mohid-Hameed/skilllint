@@ -131,9 +131,9 @@ def test_samples_run_together_report_each_colliding_pair_once_on_the_later_path(
     trigger_lines = [line for line in completed.stdout.splitlines() if " SL2" in line]
     assert trigger_lines == [
         "samples/overlap/pdf-helper/SKILL.md:3: warning SL204 "
-        "description overlaps with skill 'pdf-tools' (similarity 0.92)",
+        "description overlaps with skill 'samples/frontmatter/pdf-tools' (similarity 0.92)",
         "samples/overlap/pdf-tools/SKILL.md:3: warning SL204 "
-        "description overlaps with skill 'pdf-tools' (similarity 1.00)",
+        "description overlaps with skill 'samples/frontmatter/pdf-tools' (similarity 1.00)",
         "samples/overlap/pdf-tools/SKILL.md:3: warning SL204 "
         "description overlaps with skill 'pdf-helper' (similarity 0.92)",
     ]
