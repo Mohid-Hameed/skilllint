@@ -6,6 +6,10 @@ from skilllint.findings import Finding
 from skilllint.rules import run_rules
 from skilllint.skill import parse_skill
 
+# Long enough, specific enough and with a trigger clause, so fixtures that test other rules
+# do not also collect SL201-SL203 findings.
+GOOD_DESCRIPTION = "Converts files between formats. Use when the user asks for a conversion."
+
 
 def make_skill(tmp_path: Path, folder: str, text: str, files: dict[str, str] | None = None) -> Path:
     """Write `folder/SKILL.md` plus any extra bundled files; return the SKILL.md path."""

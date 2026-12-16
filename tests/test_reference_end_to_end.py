@@ -7,7 +7,7 @@ import shutil
 import subprocess
 
 import pytest
-from conftest import make_skill
+from conftest import GOOD_DESCRIPTION, make_skill
 from test_end_to_end import REPO_ROOT, run_skilllint
 
 REPORT_BUILDER = """\
@@ -50,7 +50,7 @@ def test_git_checkout_with_two_skills_prints_every_reference_problem_in_order(tm
     make_skill(
         tmp_path,
         ".claude/skills/pdf-tools",
-        "---\nname: Pdf_Tools\ndescription: Works with PDFs.\n---\nRun `scripts/split.py`.\n",
+        f"---\nname: Pdf_Tools\ndescription: {GOOD_DESCRIPTION}\n---\nRun `scripts/split.py`.\n",
         {"scripts/split.py": "#!/usr/bin/env python3\n"},
     )
     (skills / "report-builder" / "scripts" / "clean.sh").chmod(0o644)
@@ -84,7 +84,7 @@ def test_script_without_shebang_warns_until_it_gets_the_exec_bit(tmp_path):
     make_skill(
         tmp_path,
         "runner",
-        "---\nname: runner\ndescription: Runs a task.\n---\nRun `bash scripts/task.sh`.\n",
+        f"---\nname: runner\ndescription: {GOOD_DESCRIPTION}\n---\nRun `bash scripts/task.sh`.\n",
         {"scripts/task.sh": "echo task\n"},
     )
     script = tmp_path / "runner" / "scripts" / "task.sh"
@@ -107,7 +107,11 @@ def test_script_without_shebang_warns_until_it_gets_the_exec_bit(tmp_path):
 def test_each_skill_resolves_references_against_its_own_folder_not_the_working_directory(
     tmp_path,
 ):
-    body = "---\nname: {name}\ndescription: d\n---\nRun `scripts/only-here.py`.\n"
+    body = (
+        "---\nname: {name}\ndescription: "
+        + GOOD_DESCRIPTION
+        + "\n---\nRun `scripts/only-here.py`.\n"
+    )
     make_skill(
         tmp_path,
         "has-script",
@@ -130,7 +134,8 @@ def test_each_skill_resolves_references_against_its_own_folder_not_the_working_d
 def test_reference_lines_stay_correct_with_bom_crlf_and_unicode_separators(tmp_path):
     skill_path = make_skill(tmp_path, "crlf", "")
     skill_path.write_bytes(
-        "﻿---\r\nname: crlf\r\ndescription: |\r\n  Two lines\r\n  of text.\r\n---\r\n"
+        "﻿---\r\nname: crlf\r\ndescription: |\r\n  Converts files between formats.\r\n"
+        "  Use when the user asks for a conversion.\r\n---\r\n"
         "\r\nsplit inside\x0cone line\r\n"
         "Run `scripts/gone.py`.\r\n"
         "```sh\r\npython scripts/gone-too.py\r\n```\r\n".encode()
@@ -163,7 +168,7 @@ def test_missing_target_in_an_angle_bracket_link_with_spaces_is_reported(tmp_pat
     make_skill(
         tmp_path,
         "spaced",
-        "---\nname: spaced\ndescription: d\n---\n"
+        f"---\nname: spaced\ndescription: {GOOD_DESCRIPTION}\n---\n"
         "[present](<references/my guide.md>) and [absent](<references/lost guide.md>).\n",
         {"references/my guide.md": "# Guide\n"},
     )
@@ -180,7 +185,8 @@ def test_percent_encoded_link_to_an_existing_file_with_a_space_is_not_reported(t
     make_skill(
         tmp_path,
         "encoded",
-        "---\nname: encoded\ndescription: d\n---\nRead [the guide](references/my%20guide.md).\n",
+        f"---\nname: encoded\ndescription: {GOOD_DESCRIPTION}\n---\n"
+        "Read [the guide](references/my%20guide.md).\n",
         {"references/my guide.md": "# Guide\n"},
     )
 
@@ -194,7 +200,7 @@ def test_script_in_a_top_level_folder_starting_with_two_dots_is_still_checked(tm
     make_skill(
         tmp_path,
         "dotted",
-        "---\nname: dotted\ndescription: d\n---\nRun `..tools/go.sh`.\n",
+        f"---\nname: dotted\ndescription: {GOOD_DESCRIPTION}\n---\nRun `..tools/go.sh`.\n",
         {"..tools/go.sh": "echo go\n"},
     )
     (tmp_path / "dotted" / "..tools" / "go.sh").chmod(0o644)

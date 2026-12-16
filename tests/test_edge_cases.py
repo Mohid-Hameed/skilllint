@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import findings_for, make_skill
+from conftest import GOOD_DESCRIPTION, findings_for, make_skill
 
 from skilllint.cli import main
 from skilllint.output.text import render_text
@@ -22,7 +22,7 @@ def test_empty_frontmatter_without_trailing_newline_misses_both_required_fields(
 
 def test_name_of_exactly_64_characters_is_valid(tmp_path):
     name = "a" * 64
-    text = f"---\nname: {name}\ndescription: Does a thing.\n---\n"
+    text = f"---\nname: {name}\ndescription: {GOOD_DESCRIPTION}\n---\n"
     assert findings_for(tmp_path, text, folder=name) == []
 
 
@@ -53,9 +53,10 @@ def test_symlinked_skill_folder_is_shown_at_its_own_path(tmp_path, monkeypatch):
 
 
 def test_description_limit_counts_characters_not_bytes(tmp_path):
-    at_limit = f"---\nname: good\ndescription: {'é' * 1024}\n---\n"
+    padding = "é" * (1024 - len(GOOD_DESCRIPTION) - 1)
+    at_limit = f"---\nname: good\ndescription: {GOOD_DESCRIPTION} {padding}\n---\n"
     assert findings_for(tmp_path, at_limit) == []
-    over_limit = f"---\nname: good\ndescription: {'é' * 1025}\n---\n"
+    over_limit = f"---\nname: good\ndescription: {GOOD_DESCRIPTION} {padding}é\n---\n"
     assert [f.rule_id for f in findings_for(tmp_path, over_limit, folder="good")] == ["SL007"]
 
 

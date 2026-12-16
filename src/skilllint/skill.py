@@ -47,6 +47,10 @@ class Skill:
         """File references found in the body; the reference rules all read the same list."""
         return extract_refs(self)
 
+    def key_line(self, key: str) -> int:
+        """File line of a frontmatter key, or 1 when the key is not written in the file."""
+        return self.key_lines.get(key, 1)
+
     @property
     def has_frontmatter(self) -> bool:
         return self.frontmatter_end_line is not None

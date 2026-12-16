@@ -58,4 +58,4 @@ def run_rules(
 
 
 # Imported last so the decorator above exists when the rule modules register themselves.
-from skilllint.rules import frontmatter, references  # noqa: E402,F401
+from skilllint.rules import frontmatter, references, trigger  # noqa: E402,F401

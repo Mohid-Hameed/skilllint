@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import make_skill
+from conftest import GOOD_DESCRIPTION, make_skill
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GOOD_SKILL = "---\nname: {name}\ndescription: Does one thing well.\n---\n\n# Body\n"
+GOOD_SKILL = "---\nname: {name}\ndescription: " + GOOD_DESCRIPTION + "\n---\n\n# Body\n"
 SL005_MESSAGE = (
     "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters"
 )
@@ -32,12 +32,12 @@ def test_project_tree_reports_every_problem_in_order_and_skips_vendored_folders(
     make_skill(
         tmp_path,
         ".claude/skills/scratch",
-        "---\nname: Bad_Name\ndescription: ok\nowner: me\n---\n",
+        f"---\nname: Bad_Name\ndescription: {GOOD_DESCRIPTION}\nowner: me\n---\n",
     )
     make_skill(
         tmp_path,
         "skills/long",
-        f"---\nname: long\ndescription: {'x' * 1025}\n---\n",
+        f"---\nname: long\ndescription: {GOOD_DESCRIPTION} {'x' * 1025}\n---\n",
     )
     for vendored in (".git/hooks/x", "node_modules/pkg", ".venv/lib/y"):
         make_skill(tmp_path, vendored, "# not a skill\n")
@@ -71,7 +71,7 @@ def test_warnings_and_info_print_but_do_not_fail_the_run(tmp_path):
     make_skill(
         tmp_path,
         "renamed-dir",
-        "---\nname: pdf-tools\ndescription: ok\nowner: me\n---\n",
+        f"---\nname: pdf-tools\ndescription: {GOOD_DESCRIPTION}\nowner: me\n---\n",
     )
 
     completed = run_skilllint(tmp_path)
@@ -111,7 +111,7 @@ def test_crlf_file_reports_correct_lines_and_no_carriage_returns(tmp_path):
 def test_overlapping_arguments_and_outside_paths_are_reported_once(tmp_path):
     project = tmp_path / "project"
     outside = tmp_path / "elsewhere"
-    broken = make_skill(project, "broken", "---\ndescription: ok\n---\n")
+    broken = make_skill(project, "broken", f"---\ndescription: {GOOD_DESCRIPTION}\n---\n")
     make_skill(outside, "other", "---\nname: other\n---\n")
 
     completed = run_skilllint(project, ".", "broken", str(broken))
