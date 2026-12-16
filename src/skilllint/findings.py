@@ -13,6 +13,11 @@ class Severity(enum.Enum):
     WARNING = "warning"
     INFO = "info"
 
+    @property
+    def rank(self) -> int:
+        """Position in definition order: 0 for the most severe."""
+        return list(Severity).index(self)
+
 
 @dataclass(frozen=True)
 class Finding:

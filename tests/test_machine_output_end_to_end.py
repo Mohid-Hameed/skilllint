@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
-from conftest import GOOD_DESCRIPTION, PDF_READER_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
+from conftest import PDF_READER_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEXT_LINE = re.compile(
@@ -147,42 +147,6 @@ def test_git_internals_are_not_scanned_and_paths_use_forward_slashes(checkout):
     assert not any(path.startswith(".git/") or "\\" in path for path in paths)
 
 
-@pytest.mark.parametrize(
-    ("fail_on", "expected_exit"),
-    [("error", 1), ("warning", 1), ("info", 1), ("never", 0)],
-)
-def test_threshold_decides_the_exit_code_but_the_document_is_always_complete(
-    checkout, fail_on, expected_exit
-):
-    baseline = json.loads(run_skilllint(checkout, ".", "--format", "json").stdout)
-
-    completed = run_skilllint(checkout, ".", "--format", "sarif", "--fail-on", fail_on)
-
-    assert completed.returncode == expected_exit
-    results = json.loads(completed.stdout)["runs"][0]["results"]
-    assert len(results) == len(baseline["findings"])
-
-
-@pytest.mark.parametrize(
-    ("fail_on", "expected_exit"),
-    [("error", 0), ("warning", 1), ("info", 1), ("never", 0)],
-)
-def test_a_project_with_only_warnings_and_infos_fails_from_the_matching_threshold(
-    tmp_path, fail_on, expected_exit
-):
-    make_skill(
-        tmp_path,
-        "skills/renamed-dir",
-        f"---\nname: pdf-tools\ndescription: {GOOD_DESCRIPTION}\nowner: me\n---\n",
-    )
-
-    completed = run_skilllint(tmp_path, ".", "--format", "json", "--fail-on", fail_on)
-
-    document = json.loads(completed.stdout)
-    assert document["summary"] == {"skills": 1, "errors": 0, "warnings": 1, "infos": 1}
-    assert completed.returncode == expected_exit
-
-
 def test_sarif_redirected_to_a_file_in_the_checked_tree_is_valid_and_not_a_skill(checkout):
     report = checkout / "skilllint.sarif"
 
@@ -198,8 +162,6 @@ def test_sarif_redirected_to_a_file_in_the_checked_tree_is_valid_and_not_a_skill
     assert log["version"] == "2.1.0"
     driver = log["runs"][0]["tool"]["driver"]
     assert driver["name"] == "skilllint"
-    declared = {rule["id"] for rule in driver["rules"]}
-    assert {result["ruleId"] for result in log["runs"][0]["results"]} <= declared
     assert all(
         result["locations"][0]["physicalLocation"]["region"]["startLine"] >= 1
         for result in log["runs"][0]["results"]

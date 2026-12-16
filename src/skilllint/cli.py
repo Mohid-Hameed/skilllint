@@ -14,10 +14,11 @@ from skilllint.skill import Skill, parse_skill
 
 USAGE_ERROR = 2
 FORMATS = ("text", "json", "sarif")
-FAIL_THRESHOLDS = {
-    "error": {Severity.ERROR},
-    "warning": {Severity.ERROR, Severity.WARNING},
-    "info": {Severity.ERROR, Severity.WARNING, Severity.INFO},
+FAIL_ON_LEVELS = {
+    "error": Severity.ERROR,
+    "warning": Severity.WARNING,
+    "info": Severity.INFO,
+    "never": None,
 }
 
 
@@ -30,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--format", choices=FORMATS, default="text", help="output format")
     check.add_argument(
         "--fail-on",
-        choices=[*FAIL_THRESHOLDS, "never"],
+        choices=list(FAIL_ON_LEVELS),
         default="error",
         help="lowest severity that makes the exit code 1 (default: error)",
     )
@@ -46,10 +47,10 @@ def render(findings: list[Finding], skills: int, output_format: str) -> str:
     return render_text(findings, skills)
 
 
-def fails(findings: list[Finding], fail_on: str) -> bool:
-    if fail_on == "never":
+def fails(findings: list[Finding], threshold: Severity | None) -> bool:
+    if threshold is None:
         return False
-    return any(finding.severity in FAIL_THRESHOLDS[fail_on] for finding in findings)
+    return any(finding.severity.rank <= threshold.rank for finding in findings)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -84,5 +85,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(render(findings, len(skills), args.format))
     if unreadable:
         return USAGE_ERROR
-    fail_on = "never" if args.exit_zero else args.fail_on
-    return 1 if fails(findings, fail_on) else 0
+    threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]
+    return 1 if fails(findings, threshold) else 0
