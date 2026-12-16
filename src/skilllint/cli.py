@@ -12,6 +12,7 @@ from skilllint.output.sarif import render_sarif
 from skilllint.output.text import render_text
 from skilllint.rules import describe_rules, run_rules
 from skilllint.skill import Skill, parse_skill
+from skilllint.suppress import apply_suppressions
 
 USAGE_ERROR = 2
 FORMATS = ("text", "json", "sarif")
@@ -45,12 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def render(findings: list[Finding], skills: int, output_format: str) -> str:
+def render(findings: list[Finding], skills: int, output_format: str, suppressed: int = 0) -> str:
     if output_format == "json":
-        return render_json(findings, Summary.of(findings, skills))
+        return render_json(findings, Summary.of(findings, skills, suppressed))
     if output_format == "sarif":
         return render_sarif(findings, describe_rules())
-    return render_text(findings, skills)
+    return render_text(findings, skills, suppressed)
 
 
 def fails(findings: list[Finding], threshold: Severity | None) -> bool:
@@ -94,8 +95,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"skilllint: cannot check {culprit}: {error.strerror or error}", file=sys.stderr)
         unreadable += 1
 
-    findings = config.apply(run_rules(skills, report_unreadable))
-    print(render(findings, len(skills), args.format))
+    findings, suppressed = apply_suppressions(
+        config.apply(run_rules(skills, report_unreadable)), skills
+    )
+    print(render(findings, len(skills), args.format, suppressed))
     if unreadable:
         return USAGE_ERROR
     threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]

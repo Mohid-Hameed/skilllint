@@ -91,7 +91,13 @@ def test_json_counts_match_the_findings_for_a_large_number_of_findings():
 
     document = json.loads(render_json(findings, Summary.of(findings, skills=1500)))
 
-    assert document["summary"] == {"skills": 1500, "errors": 1500, "warnings": 1500, "infos": 1500}
+    assert document["summary"] == {
+        "skills": 1500,
+        "errors": 1500,
+        "warnings": 1500,
+        "infos": 1500,
+        "suppressed": 0,
+    }
     assert len(document["findings"]) == 4500
     assert document["findings"][0]["path"] == "skills/s0/SKILL.md"
 

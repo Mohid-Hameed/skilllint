@@ -14,6 +14,7 @@ def render_json(findings: Sequence[Finding], summary: Summary) -> str:
             "errors": summary.errors,
             "warnings": summary.warnings,
             "infos": summary.infos,
+            "suppressed": summary.suppressed,
         },
         "findings": [
             {

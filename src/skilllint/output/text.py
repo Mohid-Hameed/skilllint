@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from skilllint.findings import Finding, Severity, display_path
 
 
-def render_text(findings: Sequence[Finding], skills_checked: int) -> str:
+def render_text(findings: Sequence[Finding], skills_checked: int, suppressed: int = 0) -> str:
     lines = [
         f"{display_path(finding.path)}:{finding.line}: "
         f"{finding.severity.value} {finding.rule_id} {_single_line(finding.message)}"
@@ -13,7 +13,10 @@ def render_text(findings: Sequence[Finding], skills_checked: int) -> str:
     ]
     errors = sum(1 for finding in findings if finding.severity is Severity.ERROR)
     warnings = sum(1 for finding in findings if finding.severity is Severity.WARNING)
-    lines.append(f"Checked {skills_checked} skills: {errors} errors, {warnings} warnings")
+    lines.append(
+        f"Checked {skills_checked} skills: {errors} errors, {warnings} warnings, "
+        f"{suppressed} suppressed"
+    )
     return "\n".join(lines)
 
 

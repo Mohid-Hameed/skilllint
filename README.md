@@ -15,7 +15,7 @@ skilllint check [PATH ...] [--format text|json|sarif] [--fail-on error|warning|i
 ```
 $ skilllint check samples/frontmatter --exit-zero
 samples/frontmatter/broken-name/SKILL.md:1: error SL003 frontmatter is missing required field 'name'
-Checked 2 skills: 1 errors, 0 warnings
+Checked 2 skills: 1 errors, 0 warnings, 0 suppressed
 ```
 
 Exit codes:
@@ -30,7 +30,7 @@ Exit codes:
 
 `--format` picks the output: `text` (the default), `json` or `sarif`.
 
-- `json` prints `{"version": 1, "summary": {"skills", "errors", "warnings", "infos"}, "findings": [{"rule", "severity", "path", "line", "message"}]}` with sorted keys and forward-slash paths.
+- `json` prints `{"version": 1, "summary": {"skills", "errors", "warnings", "infos", "suppressed"}, "findings": [{"rule", "severity", "path", "line", "message"}]}` with sorted keys and forward-slash paths.
 - `sarif` prints a SARIF 2.1.0 log with one run: the `skilllint` driver, one entry per rule, and one result per finding. The `info` severity is reported at SARIF level `note`.
 
 ```
@@ -49,6 +49,7 @@ $ skilllint check samples/frontmatter --format json --exit-zero
     "errors": 1,
     "infos": 0,
     "skills": 2,
+    "suppressed": 0,
     "warnings": 0
   },
   "version": 1
@@ -122,7 +123,32 @@ The two skills in `samples/overlap` describe nearly the same job:
 ```
 $ skilllint check samples/overlap --exit-zero
 samples/overlap/pdf-tools/SKILL.md:3: warning SL204 description overlaps with skill 'pdf-helper' (similarity 0.92)
-Checked 2 skills: 0 errors, 1 warnings
+Checked 2 skills: 0 errors, 1 warnings, 0 suppressed
+```
+
+## Config and suppressions
+
+`skilllint check` reads `.skilllint.toml` from `--config PATH`, or else from the first checked path or the nearest parent directory that has one. An unknown rule ID in the file is a usage error (exit 2).
+
+```toml
+disable = ["SL203"]
+
+[severity]
+SL104 = "warning"
+```
+
+Comments in SKILL.md silence findings for that file:
+
+- `<!-- skilllint-disable SL202 SL203 -->` silences those rules for the whole file.
+- `<!-- skilllint-disable-next-line SL101 -->` silences those rules on the next non-blank line.
+- With no IDs, every rule is silenced.
+
+Findings silenced by comments are counted in the summary line and in `summary.suppressed` of the JSON output. Rules turned off in `.skilllint.toml` are not counted. In `samples/configured`, the config disables SL203 and a comment silences two dead references:
+
+```
+$ skilllint check samples/configured --exit-zero
+samples/configured/notes-skill/SKILL.md:3: warning SL201 description is too short to trigger reliably (3 words, want at least 8)
+Checked 1 skills: 0 errors, 1 warnings, 2 suppressed
 ```
 
 ## How references are found
@@ -149,5 +175,5 @@ The sample in `samples/references` has one missing script and one unused asset:
 $ skilllint check samples/references --exit-zero
 samples/references/report-builder/SKILL.md:1: info SL104 bundled file is never referenced: assets/logo.txt
 samples/references/report-builder/SKILL.md:10: error SL101 referenced file does not exist: scripts/convert.py
-Checked 1 skills: 1 errors, 0 warnings
+Checked 1 skills: 1 errors, 0 warnings, 0 suppressed
 ```
