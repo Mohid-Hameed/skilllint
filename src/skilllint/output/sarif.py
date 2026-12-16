@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
+from urllib.parse import quote
 
 from skilllint import __version__
 from skilllint.findings import Finding, RuleDescription, Severity, display_path
@@ -39,6 +41,14 @@ def render_sarif(findings: Sequence[Finding], rules: Sequence[RuleDescription]) 
     return json.dumps(document, indent=2)
 
 
+def _artifact_uri(path: Path) -> str:
+    """Encode a path as a URI reference; an absolute path would otherwise read as `C:/` scheme."""
+    shown = display_path(path)
+    if shown.is_absolute():
+        return shown.as_uri()
+    return quote(shown.as_posix())
+
+
 def _result(finding: Finding) -> dict[str, object]:
     return {
         "ruleId": finding.rule_id,
@@ -47,7 +57,7 @@ def _result(finding: Finding) -> dict[str, object]:
         "locations": [
             {
                 "physicalLocation": {
-                    "artifactLocation": {"uri": display_path(finding.path).as_posix()},
+                    "artifactLocation": {"uri": _artifact_uri(finding.path)},
                     "region": {"startLine": finding.line},
                 }
             }

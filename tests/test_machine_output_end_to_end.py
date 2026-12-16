@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from conftest import GOOD_DESCRIPTION, PDF_READER_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
@@ -93,7 +94,7 @@ def test_text_json_and_sarif_describe_the_same_findings_in_the_same_order(checko
     ] == [(f["path"], f["line"], f["severity"], f["rule"], f["message"]) for f in from_json]
     assert [
         (
-            r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+            unquote(r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]),
             r["locations"][0]["physicalLocation"]["region"]["startLine"],
             r["level"],
             r["ruleId"],
@@ -139,7 +140,8 @@ def test_git_internals_are_not_scanned_and_paths_use_forward_slashes(checkout):
         r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
         for r in json.loads(sarif_run.stdout)["runs"][0]["results"]
     }
-    assert paths == uris
+    assert paths == {unquote(uri) for uri in uris}
+    assert "skills/vague%20skill/SKILL.md" in uris
     assert ".claude/skills/report/SKILL.md" in paths
     assert "skills/vague skill/SKILL.md" in paths
     assert not any(path.startswith(".git/") or "\\" in path for path in paths)

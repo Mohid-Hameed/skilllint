@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from conftest import GOOD_DESCRIPTION, make_skill
@@ -57,7 +58,17 @@ def test_unicode_and_space_in_folder_name_survive_both_machine_formats(tmp_path,
         for result in sarif_document["runs"][0]["results"]
     }
     assert json_paths == {f"{skill_path.parent}/SKILL.md"}
-    assert sarif_uris == json_paths
+    assert {unquote(uri) for uri in sarif_uris} == {f"file://{path}" for path in json_paths}
+    assert all("résumé" not in uri and " " not in uri for uri in sarif_uris)
+
+
+def test_sarif_sends_a_space_in_a_relative_path_as_percent_20():
+    finding = Finding("SL101", Severity.ERROR, Path("skills/vague skill/SKILL.md"), 2, "m")
+
+    result = json.loads(render_sarif([finding], []))["runs"][0]["results"][0]
+
+    location = result["locations"][0]["physicalLocation"]["artifactLocation"]
+    assert location["uri"] == "skills/vague%20skill/SKILL.md"
 
 
 def test_message_with_newlines_quotes_and_unicode_round_trips_in_both_formats():

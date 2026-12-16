@@ -37,11 +37,13 @@ def _escapes_folder(normalized: str) -> bool:
 
 def _in_folder_refs(skill: Skill) -> Iterator[tuple[Ref, str]]:
     """Yield each reference that stays inside the skill folder with its normalized path."""
-    # A file named twice on one line is one problem, not one per mention.
-    seen: set[tuple[str, int, str]] = set()
-    for ref in skill.refs:
+    # A file named twice on one line is one problem, not one per mention. Links go first so
+    # the kept mention is the one SL101 always checks, even when a code span of the same
+    # path would have been skipped as an example.
+    seen: set[tuple[str, int]] = set()
+    for ref in sorted(skill.refs, key=lambda candidate: candidate.kind != "link"):
         normalized = posixpath.normpath(ref.path)
-        key = (normalized, ref.line, ref.kind)
+        key = (normalized, ref.line)
         if _escapes_folder(normalized) or key in seen:
             continue
         seen.add(key)

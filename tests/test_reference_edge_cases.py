@@ -35,6 +35,20 @@ def test_same_missing_path_named_twice_on_one_line_is_reported_once(tmp_path):
     ]
 
 
+def test_code_span_and_link_to_the_same_missing_file_on_one_line_are_reported_once(tmp_path):
+    body = "Run `scripts/gone.py` ([gone](scripts/gone.py)).\n"
+    assert reference_findings(tmp_path, body) == [
+        ("SL101", 5, "referenced file does not exist: scripts/gone.py")
+    ]
+
+
+def test_link_to_a_missing_file_outside_conventional_folders_is_kept_beside_a_code_span(tmp_path):
+    body = "Use `docs/gone.md` ([gone](docs/gone.md)).\n"
+    assert reference_findings(tmp_path, body) == [
+        ("SL101", 5, "referenced file does not exist: docs/gone.md")
+    ]
+
+
 def test_link_wrapping_an_image_yields_both_targets(tmp_path):
     body = "[![logo](assets/logo.png)](references/gone.md)\n"
     skill_path = make_skill(tmp_path, "good", FRONTMATTER + body, {"assets/logo.png": "x"})

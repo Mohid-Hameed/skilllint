@@ -96,8 +96,13 @@ def run_rules(
 
 
 def describe_rules() -> list[RuleDescription]:
-    registered = sorted([*RULES.values(), *SET_RULES.values()], key=lambda item: item.id)
-    return [RuleDescription(item.id, item.slug, item.summary) for item in registered]
+    registered = sorted(
+        [*RULES.values(), *SET_RULES.values()], key=lambda registered_rule: registered_rule.id
+    )
+    return [
+        RuleDescription(registered_rule.id, registered_rule.slug, registered_rule.summary)
+        for registered_rule in registered
+    ]
 
 
 # Imported last so the decorator above exists when the rule modules register themselves.
