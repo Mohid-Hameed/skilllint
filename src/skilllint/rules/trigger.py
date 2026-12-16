@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator
 from itertools import combinations
 
@@ -37,7 +38,9 @@ WORD_PATTERN = re.compile(r"[^\W\d_]{3,}")
 
 # Whole-word match, so "etc" does not fire inside "etcd" and "things" not inside "anything".
 VAGUE_PATTERN = re.compile(
-    r"(?<!\w)(" + "|".join(re.escape(phrase) for phrase in VAGUE_PHRASES) + r")(?!\w)",
+    r"(?<!\w)("
+    + "|".join(r"\s+".join(map(re.escape, phrase.split())) for phrase in VAGUE_PHRASES)
+    + r")(?!\w)",
     re.IGNORECASE,
 )
 
@@ -75,7 +78,7 @@ def check_description_wording(skill: Skill) -> Iterator[Problem]:
     if vague:
         yield (
             skill.key_line("description"),
-            f"description uses vague wording: '{vague.group(1).lower()}'",
+            f"description uses vague wording: '{' '.join(vague.group(1).lower().split())}'",
         )
 
 
@@ -94,7 +97,9 @@ def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
 
 def tokenize(text: str) -> frozenset[str]:
     """Lowercase words of three or more letters, without stopwords."""
-    return frozenset(WORD_PATTERN.findall(text.lower())) - STOPWORDS
+    # NFC first: a decomposed "ó" is "o" plus a combining mark, which would split the word.
+    normalized = unicodedata.normalize("NFC", text.lower())
+    return frozenset(WORD_PATTERN.findall(normalized)) - STOPWORDS
 
 
 def jaccard(first: frozenset[str], second: frozenset[str]) -> float:
@@ -108,9 +113,10 @@ def jaccard(first: frozenset[str], second: frozenset[str]) -> float:
 def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
     described = [
         (skill, tokenize(text))
-        for skill in sorted(skills, key=lambda skill: skill.path)
+        for skill in sorted(skills, key=lambda skill: str(skill.path))
         if (text := _description(skill)) is not None
     ]
+    # Same string order as Finding.sort_key, so the finding sits on the later printed skill.
     for (earlier, earlier_words), (later, later_words) in combinations(described, 2):
         similarity = jaccard(earlier_words, later_words)
         if similarity >= OVERLAP_THRESHOLD:
