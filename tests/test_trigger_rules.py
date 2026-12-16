@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from conftest import findings_for, make_skill
+from conftest import PDF_READER_DESCRIPTION, findings_for, make_skill, overlap_findings
 
 from skilllint.rules import run_rules
 from skilllint.rules.trigger import jaccard, tokenize
 from skilllint.skill import parse_skill
-
-GOOD_DESCRIPTION = "Extract text and tables from PDF files. Use when the user asks to read a PDF."
 
 
 def skill_text(description_lines: str) -> str:
@@ -19,7 +17,7 @@ def messages_for(tmp_path, description_lines, rule_id):
 
 
 def test_good_description_triggers_no_trigger_rules(tmp_path):
-    findings = findings_for(tmp_path, skill_text(f"description: {GOOD_DESCRIPTION}"))
+    findings = findings_for(tmp_path, skill_text(f"description: {PDF_READER_DESCRIPTION}"))
     assert [f for f in findings if f.rule_id.startswith("SL2")] == []
 
 
@@ -48,7 +46,7 @@ def test_sl202_vague_wording_reports_first_hit_in_lowercase(tmp_path):
 
 
 def test_sl202_matches_whole_words_only(tmp_path):
-    description = f"description: {GOOD_DESCRIPTION} Talks to etcd and anything miscellaneous."
+    description = f"description: {PDF_READER_DESCRIPTION} Talks to etcd and anything miscellaneous."
     assert messages_for(tmp_path, description, "SL202") == []
 
 
@@ -93,16 +91,6 @@ def test_jaccard_of_disjoint_and_empty_sets_is_zero():
     assert jaccard(frozenset(), frozenset()) == 0.0
 
 
-def overlap_findings(tmp_path, descriptions):
-    skills = [
-        parse_skill(
-            make_skill(tmp_path, folder, f"---\nname: {folder}\ndescription: {text}\n---\n# X\n")
-        )
-        for folder, text in descriptions.items()
-    ]
-    return [f for f in run_rules(skills) if f.rule_id == "SL204"]
-
-
 def test_sl204_reports_only_the_colliding_pair_once_on_the_later_path(tmp_path):
     findings = overlap_findings(
         tmp_path,
@@ -126,8 +114,10 @@ def test_sl204_ignores_skills_without_a_usable_description(tmp_path):
     assert overlap_findings(tmp_path, {"one": "''", "two": "''"}) == []
 
 
-def test_sl204_names_the_other_skill_by_path_when_folder_names_repeat(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_sl204_path_label_does_not_depend_on_the_working_directory(tmp_path, monkeypatch):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
     text = "Extract text and tables from PDF files. Use when the user reads PDF."
     skills = [
         parse_skill(make_skill(tmp_path, folder, f"---\nname: x\ndescription: {text}\n---\n"))
@@ -137,5 +127,5 @@ def test_sl204_names_the_other_skill_by_path_when_folder_names_repeat(tmp_path, 
     assert messages == [
         "description overlaps with skill 'unique' (similarity 1.00)",
         "description overlaps with skill 'unique' (similarity 1.00)",
-        "description overlaps with skill 'team-a/pdf' (similarity 1.00)",
+        f"description overlaps with skill '{tmp_path.as_posix()}/team-a/pdf' (similarity 1.00)",
     ]

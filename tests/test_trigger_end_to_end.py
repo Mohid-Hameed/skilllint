@@ -6,15 +6,12 @@ import shutil
 import subprocess
 
 import pytest
-from conftest import make_skill
+from conftest import ROOMS_DESCRIPTION, make_skill
 from test_end_to_end import REPO_ROOT, run_skilllint
 
 PDF_DESCRIPTION = (
     "Extract text and tables from PDF files, merge or split PDFs, and fill PDF forms. "
     "Use when the user asks to work with .pdf documents."
-)
-ROOMS_DESCRIPTION = (
-    "Books meeting rooms and sends calendar invites. Use when the user plans a meeting."
 )
 
 

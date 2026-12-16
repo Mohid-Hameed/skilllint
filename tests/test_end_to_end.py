@@ -7,12 +7,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import GOOD_DESCRIPTION, make_skill
+from conftest import GOOD_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOOD_SKILL = "---\nname: {name}\ndescription: " + GOOD_DESCRIPTION + "\n---\n\n# Body\n"
-# Skills in one run need unrelated descriptions, or SL204 adds findings to the expected output.
-ROOMS_DESCRIPTION = "Books meeting rooms and sends invites. Use when the user plans a meeting."
 TRANSLATE_DESCRIPTION = "Translates text between languages. Use when the user needs translation."
 SL005_MESSAGE = (
     "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters"

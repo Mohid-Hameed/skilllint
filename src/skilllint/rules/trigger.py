@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Iterator
 from itertools import combinations
 
-from skilllint.findings import Severity, display_path
+from skilllint.findings import Severity
 from skilllint.rules import Problem, SetProblem, rule, set_rule
 from skilllint.skill import Skill
 
@@ -102,10 +102,14 @@ def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
 
 
 def _skill_label(skill: Skill, folder_names: Counter[str]) -> str:
-    """Folder name, or the printed folder path when another checked skill has the same name."""
+    """Folder name, or the folder path as given on the command line when names repeat.
+
+    The path is taken from the argument, not made relative to the working directory, so the
+    message depends only on what the user typed.
+    """
     if folder_names[skill.folder.name] == 1:
         return skill.folder.name
-    return str(display_path(skill.folder))
+    return skill.path.parent.as_posix()
 
 
 def tokenize(text: str) -> frozenset[str]:

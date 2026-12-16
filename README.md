@@ -38,10 +38,31 @@ Exit codes:
 | SL006 | warning | `name` differs from the folder name |
 | SL007 | error | `description` is over 1024 characters |
 | SL008 | info | Unknown key (allowed: name, description, license, allowed-tools, metadata, compatibility) |
+| SL201 | warning | `description` has fewer than 8 words |
+| SL202 | warning | `description` uses vague wording |
+| SL203 | info | `description` has no trigger clause such as `Use when ...` |
+| SL204 | warning | `description` overlaps with another skill's in the same run |
 | SL101 | error | A file referenced from SKILL.md does not exist in the skill folder |
 | SL102 | error | A link target escapes the skill folder (`../` or an absolute path) |
 | SL103 | warning | A referenced `.sh` or `.py` file has no exec bit and no `#!` first line |
 | SL104 | info | A file under `scripts/`, `references/` or `assets/` is never referenced in SKILL.md |
+
+## Trigger quality
+
+The agent picks a skill from its `description`, so these rules check the text without calling a model. All of them report at the line of the `description:` key, and skip skills whose description is missing or not text (SL002 and SL004 cover those).
+
+- SL201 counts whitespace-separated words and wants at least 8.
+- SL202 reports the first of these phrases, matched as whole words and ignoring case, across line folds: `helps with`, `a skill for`, `various`, `stuff`, `things`, `etc`, `and more`, `misc`. `etcd` does not match `etc`.
+- SL203 looks for one of `use when`, `use this when`, `use for`, `when the user`, `when asked`.
+- SL204 lowercases each description, keeps words of three or more letters, drops common filler (`the`, `and`, `with`, `use`, `when`, `user`, `skill` and similar) and compares the word sets of every pair of skills in the run by Jaccard similarity (shared words divided by all words). Pairs at 0.50 or above are reported once, on the skill whose path sorts later, naming the earlier one. If two checked skills share a folder name, the earlier one is named by its folder path below the skills' common parent directory.
+
+The two skills in `samples/overlap` describe nearly the same job:
+
+```
+$ skilllint check samples/overlap --exit-zero
+samples/overlap/pdf-tools/SKILL.md:3: warning SL204 description overlaps with skill 'pdf-helper' (similarity 0.92)
+Checked 2 skills: 0 errors, 1 warnings
+```
 
 ## How references are found
 

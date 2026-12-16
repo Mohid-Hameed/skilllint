@@ -2,21 +2,9 @@ from __future__ import annotations
 
 import unicodedata
 
-from conftest import findings_for, make_skill
+from conftest import findings_for, overlap_findings
 
-from skilllint.rules import run_rules
 from skilllint.rules.trigger import tokenize
-from skilllint.skill import parse_skill
-
-
-def overlap_findings(tmp_path, descriptions):
-    skills = [
-        parse_skill(
-            make_skill(tmp_path, folder, f"---\nname: {folder}\ndescription: {text}\n---\n# X\n")
-        )
-        for folder, text in descriptions.items()
-    ]
-    return [f for f in run_rules(skills) if f.rule_id == "SL204"]
 
 
 def overlap_pairs(findings):

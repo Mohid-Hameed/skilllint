@@ -33,10 +33,14 @@ RULES: dict[str, Rule] = {}
 SET_RULES: dict[str, SetRule] = {}
 
 
+def _claim(rule_id: str) -> None:
+    if rule_id in RULES or rule_id in SET_RULES:
+        raise ValueError(f"rule {rule_id} is registered twice")
+
+
 def rule(rule_id: str, severity: Severity) -> Callable[[SkillCheck], SkillCheck]:
     def register(check: SkillCheck) -> SkillCheck:
-        if rule_id in RULES or rule_id in SET_RULES:
-            raise ValueError(f"rule {rule_id} is registered twice")
+        _claim(rule_id)
         RULES[rule_id] = Rule(rule_id, severity, check)
         return check
 
@@ -45,8 +49,7 @@ def rule(rule_id: str, severity: Severity) -> Callable[[SkillCheck], SkillCheck]
 
 def set_rule(rule_id: str, severity: Severity) -> Callable[[SetCheck], SetCheck]:
     def register(check: SetCheck) -> SetCheck:
-        if rule_id in RULES or rule_id in SET_RULES:
-            raise ValueError(f"rule {rule_id} is registered twice")
+        _claim(rule_id)
         SET_RULES[rule_id] = SetRule(rule_id, severity, check)
         return check
 

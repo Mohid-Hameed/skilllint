@@ -103,9 +103,8 @@ def _find_closing_fence(lines: list[str]) -> int | None:
 
 
 def _locate_keys(frontmatter_lines: list[str]) -> dict[str, int]:
-    if any(line.strip() for line in frontmatter_lines) and next(
-        line for line in frontmatter_lines if line.strip()
-    ).lstrip().startswith("{"):
+    first_content = next((line for line in frontmatter_lines if line.strip()), "")
+    if first_content.lstrip().startswith("{"):
         return _locate_flow_keys("\n".join(frontmatter_lines))
     key_lines: dict[str, int] = {}
     for number, line in enumerate(frontmatter_lines, start=FRONTMATTER_FIRST_LINE):
