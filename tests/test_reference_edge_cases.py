@@ -86,10 +86,10 @@ def test_unicode_paths_resolve_and_report_with_their_own_text(tmp_path):
 
 
 def test_very_long_line_of_unclosed_brackets_is_scanned_in_reasonable_time(tmp_path):
-    body = "[a](" * 2000 + "\n" + "Run `scripts/gone.py`.\n"
+    body = "[a](" * 20000 + "\n" + "Run `scripts/gone.py`.\n"
     skill_path = make_skill(tmp_path, "good", FRONTMATTER + body)
     skill = parse_skill(skill_path)
     started = time.monotonic()
     paths = [ref.path for ref in extract_refs(skill)]
-    assert time.monotonic() - started < 0.5
+    assert time.monotonic() - started < 5
     assert paths == ["scripts/gone.py"]

@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from skilllint.findings import Severity
-from skilllint.refs import extract_refs
+from skilllint.refs import Ref
 from skilllint.rules import Problem, rule
 from skilllint.skill import Skill
 
@@ -31,15 +31,24 @@ def _stat_or_none(path: Path) -> os.stat_result | None:
         raise
 
 
+def _escapes_folder(normalized: str) -> bool:
+    return normalized.startswith("/") or normalized.split("/", 1)[0] == ".."
+
+
+def _in_folder_refs(skill: Skill) -> Iterator[tuple[Ref, str]]:
+    """Yield each reference that stays inside the skill folder with its normalized path."""
+    for ref in skill.refs:
+        normalized = posixpath.normpath(ref.path)
+        if not _escapes_folder(normalized):
+            yield ref, normalized
+
+
 @rule("SL101", Severity.ERROR)
 def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
     top_level = {entry.name for entry in folder.iterdir()} | CONVENTIONAL_FOLDERS
-    for ref in extract_refs(skill):
-        normalized = posixpath.normpath(ref.path)
+    for ref, normalized in _in_folder_refs(skill):
         first_part = normalized.split("/", 1)[0]
-        if normalized.startswith("/") or first_part == "..":
-            continue
         # Code and fenced tokens are often examples (`src/app.py`), so they are only checked
         # when they point into the skill; a link is always meant to be bundled.
         if ref.kind != "link" and first_part not in top_level:
@@ -52,24 +61,16 @@ def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
 def check_reference_stays_in_folder(skill: Skill) -> Iterator[Problem]:
     # Only link targets are checked: `/tmp/out.txt` or `../x` in a command is often an
     # example of the user's own files, while a link target is meant to be bundled.
-    for ref in extract_refs(skill):
-        if ref.kind != "link":
-            continue
-        normalized = posixpath.normpath(ref.path)
-        if normalized.startswith("/") or normalized.split("/", 1)[0] == "..":
+    for ref in skill.refs:
+        if ref.kind == "link" and _escapes_folder(posixpath.normpath(ref.path)):
             yield ref.line, f"reference escapes the skill folder: {ref.path}"
 
 
 @rule("SL103", Severity.WARNING)
 def check_script_is_runnable(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
-    for ref in extract_refs(skill):
-        normalized = posixpath.normpath(ref.path)
-        if (
-            not normalized.endswith(SCRIPT_SUFFIXES)
-            or normalized.startswith("/")
-            or normalized.split("/", 1)[0] == ".."
-        ):
+    for ref, normalized in _in_folder_refs(skill):
+        if not normalized.endswith(SCRIPT_SUFFIXES):
             continue
         script = folder / normalized
         status = _stat_or_none(script)

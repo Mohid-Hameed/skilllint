@@ -7,6 +7,8 @@ import pytest
 from conftest import make_skill
 
 from skilllint.cli import main
+from skilllint.findings import Severity
+from skilllint.rules import RULES, Rule
 
 FRONTMATTER = "---\nname: good\ndescription: Does a thing. Use when needed.\n---\n"
 runs_as_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -153,11 +155,30 @@ def test_unreadable_script_in_one_skill_keeps_findings_of_the_others(tmp_path, c
 def test_error_without_a_filename_names_the_skill_file(tmp_path, capsys, monkeypatch):
     skill = make_skill(tmp_path, "good", FRONTMATTER)
 
-    def fail(skills):
+    def fail(skill):
         raise OSError(errno.EIO, "Input/output error")
+        yield
 
-    monkeypatch.setattr("skilllint.cli.run_rules", fail)
+    monkeypatch.setitem(RULES, "SL999", Rule("SL999", Severity.ERROR, fail))
     exit_code, captured = check_without_crashing(skill, capsys)
     assert exit_code == 2
     assert captured.err.strip().endswith("SKILL.md: Input/output error")
     assert "None" not in captured.err
+
+
+@needs_permissions
+def test_unreadable_script_keeps_the_frontmatter_findings_of_the_same_skill(tmp_path, capsys):
+    skill = make_skill(
+        tmp_path,
+        "locked",
+        "---\nname: Wrong\ndescription: d\n---\nRun `scripts/run.py`.\n",
+        {"scripts/run.py": "print(1)\n"},
+    )
+    script = tmp_path / "locked" / "scripts" / "run.py"
+    script.chmod(0)
+    try:
+        exit_code, captured = check_without_crashing(skill, capsys)
+    finally:
+        script.chmod(0o644)
+    assert exit_code == 2
+    assert "SL005" in captured.out

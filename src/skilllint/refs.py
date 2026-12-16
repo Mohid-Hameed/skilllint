@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from skilllint.skill import Skill
+if TYPE_CHECKING:
+    from skilllint.skill import Skill
 
 KNOWN_EXTENSIONS = (
     ".py",

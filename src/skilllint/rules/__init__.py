@@ -32,13 +32,28 @@ def rule(rule_id: str, severity: Severity) -> Callable[[SkillCheck], SkillCheck]
     return register
 
 
-def run_rules(skills: Iterable[Skill]) -> list[Finding]:
-    findings = [
-        Finding(registered.id, registered.severity, skill.path, line, message)
-        for skill in skills
-        for registered in RULES.values()
-        for line, message in registered.check(skill)
-    ]
+def run_rules(
+    skills: Iterable[Skill],
+    on_unreadable: Callable[[Skill, OSError], None] | None = None,
+) -> list[Finding]:
+    """Run every rule on every skill.
+
+    A rule that hits an OSError (a bundled file it cannot read) is reported to
+    `on_unreadable` and the findings already collected stay; without a callback the
+    error propagates.
+    """
+    findings = []
+    for skill in skills:
+        for registered in RULES.values():
+            try:
+                for line, message in registered.check(skill):
+                    findings.append(
+                        Finding(registered.id, registered.severity, skill.path, line, message)
+                    )
+            except OSError as error:
+                if on_unreadable is None:
+                    raise
+                on_unreadable(skill, error)
     return sorted(findings, key=lambda finding: finding.sort_key)
 
 
