@@ -37,10 +37,15 @@ def _escapes_folder(normalized: str) -> bool:
 
 def _in_folder_refs(skill: Skill) -> Iterator[tuple[Ref, str]]:
     """Yield each reference that stays inside the skill folder with its normalized path."""
+    # A file named twice on one line is one problem, not one per mention.
+    seen: set[tuple[str, int, str]] = set()
     for ref in skill.refs:
         normalized = posixpath.normpath(ref.path)
-        if not _escapes_folder(normalized):
-            yield ref, normalized
+        key = (normalized, ref.line, ref.kind)
+        if _escapes_folder(normalized) or key in seen:
+            continue
+        seen.add(key)
+        yield ref, normalized
 
 
 @rule("SL101", "missing-file", Severity.ERROR, "A file referenced from SKILL.md does not exist")
