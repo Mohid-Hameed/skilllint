@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from conftest import findings_for, make_skill
+from conftest import GOOD_DESCRIPTION, findings_for, make_skill
 
 from skilllint.rules import RULES, run_rules
 from skilllint.skill import parse_skill
 
-VALID = "---\nname: good\ndescription: Does a thing. Use when asked.\n---\nBody\n"
+VALID = f"---\nname: good\ndescription: {GOOD_DESCRIPTION}\n---\nBody\n"
 
 
 def messages_for(tmp_path, text, rule_id, folder="good"):

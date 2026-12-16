@@ -47,6 +47,10 @@ class Skill:
         """File references found in the body; the reference rules all read the same list."""
         return extract_refs(self)
 
+    def key_line(self, key: str) -> int:
+        """File line of a frontmatter key, or 1 when the key is not written in the file."""
+        return self.key_lines.get(key, 1)
+
     @property
     def has_frontmatter(self) -> bool:
         return self.frontmatter_end_line is not None
@@ -99,11 +103,30 @@ def _find_closing_fence(lines: list[str]) -> int | None:
 
 
 def _locate_keys(frontmatter_lines: list[str]) -> dict[str, int]:
+    first_content = next((line for line in frontmatter_lines if line.strip()), "")
+    if first_content.lstrip().startswith("{"):
+        return _locate_flow_keys("\n".join(frontmatter_lines))
     key_lines: dict[str, int] = {}
     for number, line in enumerate(frontmatter_lines, start=FRONTMATTER_FIRST_LINE):
         found = TOP_LEVEL_KEY.match(line)
         if found:
             key_lines.setdefault(found.group(2).strip(), number)
+    return key_lines
+
+
+def _locate_flow_keys(source: str) -> dict[str, int]:
+    """Key lines of a `{a: 1, b: 2}` mapping, which has no keys at the start of a line."""
+    try:
+        root = yaml.compose(source)
+    except yaml.YAMLError:
+        # SL002 reports the broken YAML; there are no keys to locate.
+        return {}
+    if not isinstance(root, yaml.MappingNode):
+        return {}
+    key_lines: dict[str, int] = {}
+    for key_node, _ in root.value:
+        if isinstance(key_node, yaml.ScalarNode):
+            key_lines.setdefault(key_node.value, key_node.start_mark.line + FRONTMATTER_FIRST_LINE)
     return key_lines
 
 
