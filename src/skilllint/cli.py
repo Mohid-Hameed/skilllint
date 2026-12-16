@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skilllint import __version__
+from skilllint.config import CONFIG_NAME, Config, ConfigError, find_config, load_config
 from skilllint.discover import discover_skill_files
 from skilllint.findings import Finding, Severity, Summary
 from skilllint.output.json_out import render_json
@@ -36,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest severity that makes the exit code 1 (default: error)",
     )
     check.add_argument("--exit-zero", action="store_true", help="alias for --fail-on never")
+    check.add_argument(
+        "--config",
+        type=Path,
+        help=f"config file (default: nearest {CONFIG_NAME} above the first path)",
+    )
     return parser
 
 
@@ -61,6 +67,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"skilllint: {error}", file=sys.stderr)
         return USAGE_ERROR
 
+    try:
+        config_path = args.config or find_config(Path(path) for path in args.paths)
+        config = load_config(config_path) if config_path else Config()
+    except (OSError, ConfigError) as error:
+        print(f"skilllint: {error}", file=sys.stderr)
+        return USAGE_ERROR
+
     skills = []
     unreadable = 0
     for path in skill_files:
@@ -81,7 +94,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"skilllint: cannot check {culprit}: {error.strerror or error}", file=sys.stderr)
         unreadable += 1
 
-    findings = run_rules(skills, report_unreadable)
+    findings = config.apply(run_rules(skills, report_unreadable))
     print(render(findings, len(skills), args.format))
     if unreadable:
         return USAGE_ERROR
