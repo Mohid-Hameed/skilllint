@@ -5,6 +5,7 @@ import pytest
 from skilllint.cli import main
 
 SAMPLES = Path(__file__).parent.parent / "samples" / "frontmatter"
+OVERLAP_SAMPLES = Path(__file__).parent.parent / "samples" / "overlap"
 SL003_MESSAGE = "SL003 frontmatter is missing required field 'name'"
 
 
@@ -37,6 +38,16 @@ def test_exit_zero_still_prints_findings(capsys):
 def test_valid_sample_exits_zero(capsys):
     assert main(["check", str(SAMPLES / "pdf-tools")]) == 0
     assert capsys.readouterr().out.strip() == "Checked 1 skills: 0 errors, 0 warnings"
+
+
+def test_overlap_sample_reports_sl204_once_on_the_later_skill(capsys):
+    assert main(["check", str(OVERLAP_SAMPLES), "--exit-zero"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    overlap_lines = [line for line in lines if "SL204" in line]
+    assert len(overlap_lines) == 1
+    assert "SL204 description overlaps with skill 'pdf-helper'" in overlap_lines[0]
+    assert "pdf-tools" in overlap_lines[0]
+    assert not any("SL1" in line or "SL0" in line for line in lines)
 
 
 def test_missing_path_is_a_usage_error(capsys, tmp_path):
