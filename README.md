@@ -90,24 +90,40 @@ jobs:
 
 ## Rules
 
-| ID | Severity | Reports |
-| -- | -------- | ------- |
-| SL001 | error | No YAML frontmatter, or the closing `---` is missing |
-| SL002 | error | Frontmatter is not valid YAML, or not a mapping |
-| SL003 | error | Missing `name` |
-| SL004 | error | Missing `description` |
-| SL005 | error | `name` is not lowercase letters, digits and single hyphens, or is over 64 characters |
-| SL006 | warning | `name` differs from the folder name |
-| SL007 | error | `description` is over 1024 characters |
-| SL008 | info | Unknown key (allowed: name, description, license, allowed-tools, metadata, compatibility) |
-| SL201 | warning | `description` has fewer than 8 words |
-| SL202 | warning | `description` uses vague wording |
-| SL203 | info | `description` has no trigger clause such as `Use when ...` |
-| SL204 | warning | `description` overlaps with another skill's in the same run |
-| SL101 | error | A file referenced from SKILL.md does not exist in the skill folder |
-| SL102 | error | A link target escapes the skill folder (`../` or an absolute path) |
-| SL103 | warning | A referenced `.sh` or `.py` file has no exec bit and no `#!` first line |
-| SL104 | info | A file under `scripts/`, `references/` or `assets/` is never referenced in SKILL.md |
+`skilllint rules` lists every rule and `skilllint explain SL204` prints the rationale and fix for one.
+
+| ID | Slug | Severity | Summary |
+| -- | ---- | -------- | ------- |
+| SL001 | missing-frontmatter | error | No YAML frontmatter, or the closing --- is missing |
+| SL002 | invalid-yaml | error | Frontmatter is not valid YAML, or not a mapping |
+| SL003 | missing-name | error | Frontmatter has no name |
+| SL004 | missing-description | error | Frontmatter has no description |
+| SL005 | invalid-name | error | name is not lowercase letters, digits and single hyphens, or is over 64 characters |
+| SL006 | name-folder-mismatch | warning | name differs from the folder name |
+| SL007 | description-too-long | error | description is over 1024 characters |
+| SL008 | unknown-key | info | Frontmatter has an unknown key |
+| SL101 | missing-file | error | A file referenced from SKILL.md does not exist |
+| SL102 | reference-escapes-folder | error | A link target escapes the skill folder |
+| SL103 | script-not-runnable | warning | A referenced script has no exec bit and no shebang |
+| SL104 | unreferenced-file | info | A bundled file is never referenced in SKILL.md |
+| SL201 | description-too-short | warning | description has fewer than 8 words |
+| SL202 | vague-description | warning | description uses vague wording |
+| SL203 | no-trigger-clause | info | description has no trigger clause such as 'Use when' |
+| SL204 | trigger-overlap | warning | description overlaps with another skill's |
+
+## Pre-commit
+
+Add skilllint to `.pre-commit-config.yaml`. The hook runs `skilllint check .` whenever a `SKILL.md` or a file under `scripts/`, `references/` or `assets/` changes.
+
+```yaml
+repos:
+  - repo: https://github.com/OWNER/skilllint
+    rev: v0.1.0
+    hooks:
+      - id: skilllint
+```
+
+Replace `OWNER` and `rev` with the repository and tag you install from.
 
 ## Trigger quality
 
