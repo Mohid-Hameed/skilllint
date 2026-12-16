@@ -46,12 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def render(findings: list[Finding], skills: int, output_format: str, suppressed: int = 0) -> str:
+def render(findings: list[Finding], summary: Summary, output_format: str) -> str:
     if output_format == "json":
-        return render_json(findings, Summary.of(findings, skills, suppressed))
+        return render_json(findings, summary)
     if output_format == "sarif":
         return render_sarif(findings, describe_rules())
-    return render_text(findings, skills, suppressed)
+    return render_text(findings, summary)
 
 
 def fails(findings: list[Finding], threshold: Severity | None) -> bool:
@@ -98,7 +98,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     findings, suppressed = apply_suppressions(
         config.apply(run_rules(skills, report_unreadable)), skills
     )
-    print(render(findings, len(skills), args.format, suppressed))
+    summary = Summary.of(findings, len(skills), suppressed)
+    print(render(findings, summary, args.format))
     if unreadable:
         return USAGE_ERROR
     threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]

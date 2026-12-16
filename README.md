@@ -143,6 +143,8 @@ Comments in SKILL.md silence findings for that file:
 - `<!-- skilllint-disable-next-line SL101 -->` silences those rules on the next non-blank line.
 - With no IDs, every rule is silenced.
 
+Rule IDs are case-insensitive in both places. A comment inside a fenced code block or between backticks is documentation, not a directive, and is ignored. A comment that starts with `skilllint-disable` but is malformed (`SL101, SL103` with a comma) or names an unknown rule is reported on stderr with its file and line, and silences nothing.
+
 Findings silenced by comments are counted in the summary line and in `summary.suppressed` of the JSON output. Rules turned off in `.skilllint.toml` are not counted. In `samples/configured`, the config disables SL203 and a comment silences two dead references:
 
 ```

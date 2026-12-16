@@ -38,10 +38,10 @@ class Summary:
     errors: int
     warnings: int
     infos: int
-    suppressed: int = 0
+    suppressed: int
 
     @classmethod
-    def of(cls, findings: Iterable[Finding], skills: int, suppressed: int = 0) -> Summary:
+    def of(cls, findings: Iterable[Finding], skills: int, suppressed: int) -> Summary:
         counts = Counter(finding.severity for finding in findings)
         return cls(
             skills,

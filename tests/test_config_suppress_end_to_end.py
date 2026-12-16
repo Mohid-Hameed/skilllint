@@ -22,6 +22,8 @@ REPORT_BODY = (
     "Run `python scripts/build.py`, then `python scripts/missing.py`.\n"
     "Then run `python scripts/other_missing.py`.\n"
 )
+MISSING_SCRIPT_LINE = "Run `python scripts/missing.py`.\n"
+REPO_ROOT = Path(__file__).parent.parent
 ROOT_CONFIG = 'disable = ["SL203"]\n\n[severity]\nSL104 = "warning"\nSL101 = "info"\n'
 
 
@@ -60,6 +62,19 @@ def write_skills(root: Path, report_body: str = REPORT_BODY) -> None:
         )
         + "\n# Extractor\n",
     )
+
+
+def write_missing_script_skill(
+    root: Path, folder: str, name: str, directive: str | None = None, newline: str = "\n"
+) -> None:
+    """A skill whose only problem is a dead script path, optionally under a directive."""
+    text = SKILL_HEAD.format(name=name, description=REPORT_DESCRIPTION) + "\n"
+    if directive:
+        text += directive + "\n"
+    text = (text + MISSING_SCRIPT_LINE).replace("\n", newline)
+    skill_dir = root / folder
+    skill_dir.mkdir(parents=True, exist_ok=True)
+    (skill_dir / "SKILL.md").write_bytes(text.encode("utf-8"))
 
 
 @pytest.fixture
@@ -128,12 +143,10 @@ def test_suppression_comments_hide_exactly_the_findings_the_baseline_run_reports
 
 
 def test_suppressing_the_only_error_changes_the_exit_code(tmp_path):
-    body = "\nRun `python scripts/missing.py`.\n"
-    head = SKILL_HEAD.format(name="report", description=REPORT_DESCRIPTION)
-    make_skill(tmp_path, "report", head + body)
+    write_missing_script_skill(tmp_path, "report", "report")
     unsuppressed = run_skilllint(tmp_path, "report")
-    make_skill(
-        tmp_path, "report", head + "\n<!-- skilllint-disable-next-line SL101 -->\n" + body[1:]
+    write_missing_script_skill(
+        tmp_path, "report", "report", "<!-- skilllint-disable-next-line SL101 -->"
     )
     suppressed = run_skilllint(tmp_path, "report", "--fail-on", "info")
 
@@ -165,20 +178,11 @@ def test_sarif_omits_suppressed_and_disabled_findings_and_uses_the_overridden_le
 
 
 def test_a_comment_silences_only_its_own_file_even_when_line_numbers_match(tmp_path):
-    body = "\nRun `python scripts/missing.py`.\n"
-    head = SKILL_HEAD.format(name="{name}", description=REPORT_DESCRIPTION)
-    make_skill(tmp_path, "skills/alpha", head.format(name="alpha") + body)
-    make_skill(
-        tmp_path,
-        "skills/beta",
-        head.format(name="beta") + "\n<!-- skilllint-disable-next-line SL101 -->\n" + body[1:],
-    )
+    directive = "<!-- skilllint-disable-next-line SL101 -->"
+    write_missing_script_skill(tmp_path, "skills/alpha", "alpha")
+    write_missing_script_skill(tmp_path, "skills/beta", "beta", directive)
     # CRLF files must keep the comment attached to the line below it.
-    crlf = head.format(name="gamma") + "\n<!-- skilllint-disable-next-line -->\n" + body[1:]
-    (tmp_path / "skills" / "gamma").mkdir()
-    (tmp_path / "skills" / "gamma" / "SKILL.md").write_bytes(
-        crlf.replace("\n", "\r\n").encode("utf-8")
-    )
+    write_missing_script_skill(tmp_path, "skills/gamma", "gamma", directive, newline="\r\n")
 
     completed = run_skilllint(tmp_path, "skills", "--format", "json")
 
@@ -222,3 +226,15 @@ def test_unknown_rule_id_in_the_discovered_config_is_exit_two_with_no_report(che
         assert "SL999" in completed.stderr
         assert ".skilllint.toml" in completed.stderr
         assert "Traceback" not in completed.stderr
+
+
+def test_documented_demo_on_the_configured_samples():
+    completed = run_skilllint(REPO_ROOT, "samples/configured", "--exit-zero")
+
+    assert completed.returncode == 0
+    assert completed.stderr == ""
+    assert completed.stdout.splitlines() == [
+        "samples/configured/notes-skill/SKILL.md:3: warning SL201 "
+        "description is too short to trigger reliably (3 words, want at least 8)",
+        "Checked 1 skills: 0 errors, 1 warnings, 2 suppressed",
+    ]

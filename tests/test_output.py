@@ -20,7 +20,7 @@ RULES = [
 
 
 def test_summary_counts_each_severity():
-    assert Summary.of(FINDINGS, skills=2) == Summary(
+    assert Summary.of(FINDINGS, skills=2, suppressed=0) == Summary(
         skills=2, errors=1, warnings=1, infos=1, suppressed=0
     )
 
@@ -54,7 +54,7 @@ def test_json_has_documented_shape():
 
 
 def test_json_without_findings_has_an_empty_list():
-    document = json.loads(render_json([], Summary(0, 0, 0, 0)))
+    document = json.loads(render_json([], Summary(0, 0, 0, 0, 0)))
 
     assert document["findings"] == []
     assert document["summary"]["skills"] == 0

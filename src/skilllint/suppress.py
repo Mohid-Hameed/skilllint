@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections import defaultdict
 from collections.abc import Iterable
 
 from skilllint.findings import Finding
 from skilllint.refs import CODE_SPAN, OPENING_FENCE, closes_fence
+from skilllint.rules import RULES, SET_RULES
 from skilllint.skill import Skill
 
 DIRECTIVE = re.compile(
     r"<!--\s*skilllint-disable(?P<next>-next-line)?(?P<ids>(?:\s+[A-Za-z]+\d+)*)\s*-->"
 )
+# Anything that looks like a directive, so one that fails DIRECTIVE can be reported.
+DIRECTIVE_LIKE = re.compile(r"<!--\s*skilllint-disable(?:(?!<!--|-->).)*-->")
 # A directive without IDs silences every rule; the sentinel cannot clash with a rule ID.
 EVERY_RULE = "*"
 
@@ -34,10 +38,12 @@ class _Silenced:
     def __init__(self, skill: Skill) -> None:
         self.whole_file: set[str] = set()
         self.by_line: defaultdict[int, set[str]] = defaultdict(set)
+        self.warnings: list[str] = []
         lines = skill.body_lines
         next_filled = _next_non_blank_numbers(lines)
         open_fence: str | None = None
-        for index, (_, text) in enumerate(lines):
+        known_ids = RULES.keys() | SET_RULES.keys()
+        for index, (number, text) in enumerate(lines):
             if open_fence is not None:
                 if closes_fence(text, open_fence):
                     open_fence = None
@@ -47,8 +53,19 @@ class _Silenced:
                 open_fence = opening.group(1)
                 continue
             # A comment quoted in backticks documents the syntax; it is not a directive.
-            for directive in DIRECTIVE.finditer(CODE_SPAN.sub(" ", text)):
+            for candidate in DIRECTIVE_LIKE.finditer(CODE_SPAN.sub(" ", text)):
+                directive = DIRECTIVE.fullmatch(candidate.group())
+                if directive is None:
+                    self.warnings.append(
+                        f"{skill.path}:{number}: ignoring malformed comment {candidate.group()!r}"
+                        " (separate rule IDs with spaces only)"
+                    )
+                    continue
                 rule_ids = set(directive["ids"].upper().split()) or {EVERY_RULE}
+                for unknown in sorted(rule_ids - known_ids - {EVERY_RULE}):
+                    self.warnings.append(
+                        f"{skill.path}:{number}: unknown rule ID '{unknown}' in comment"
+                    )
                 if not directive["next"]:
                     self.whole_file |= rule_ids
                     continue
@@ -64,8 +81,15 @@ class _Silenced:
 def apply_suppressions(
     findings: Iterable[Finding], skills: Iterable[Skill]
 ) -> tuple[list[Finding], int]:
-    """Drop findings silenced by comments in their own SKILL.md; return (kept, suppressed count)."""
+    """Drop findings silenced by comments in their own SKILL.md; return (kept, suppressed count).
+
+    Comments that look like directives but are malformed or name an unknown rule are
+    reported on stderr and silence nothing.
+    """
     silenced_by_path = {skill.path: _Silenced(skill) for skill in skills}
+    for silenced in silenced_by_path.values():
+        for warning in silenced.warnings:
+            print(f"skilllint: {warning}", file=sys.stderr)
     kept: list[Finding] = []
     suppressed = 0
     for finding in findings:

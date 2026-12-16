@@ -2,20 +2,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from skilllint.findings import Finding, Severity, display_path
+from skilllint.findings import Finding, Summary, display_path
 
 
-def render_text(findings: Sequence[Finding], skills_checked: int, suppressed: int = 0) -> str:
+def render_text(findings: Sequence[Finding], summary: Summary) -> str:
     lines = [
         f"{display_path(finding.path)}:{finding.line}: "
         f"{finding.severity.value} {finding.rule_id} {_single_line(finding.message)}"
         for finding in findings
     ]
-    errors = sum(1 for finding in findings if finding.severity is Severity.ERROR)
-    warnings = sum(1 for finding in findings if finding.severity is Severity.WARNING)
     lines.append(
-        f"Checked {skills_checked} skills: {errors} errors, {warnings} warnings, "
-        f"{suppressed} suppressed"
+        f"Checked {summary.skills} skills: {summary.errors} errors, "
+        f"{summary.warnings} warnings, {summary.suppressed} suppressed"
     )
     return "\n".join(lines)
 
