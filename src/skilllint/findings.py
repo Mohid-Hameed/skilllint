@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import enum
 import os
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +25,31 @@ class Finding:
     @property
     def sort_key(self) -> tuple[str, int, str]:
         return (str(self.path), self.line, self.rule_id)
+
+
+@dataclass(frozen=True)
+class Summary:
+    skills: int
+    errors: int
+    warnings: int
+    infos: int
+
+    @classmethod
+    def of(cls, findings: Iterable[Finding], skills: int) -> Summary:
+        counts = Counter(finding.severity for finding in findings)
+        return cls(
+            skills,
+            counts[Severity.ERROR],
+            counts[Severity.WARNING],
+            counts[Severity.INFO],
+        )
+
+
+@dataclass(frozen=True)
+class RuleDescription:
+    id: str
+    slug: str
+    summary: str
 
 
 def display_path(path: Path) -> Path:
