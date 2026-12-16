@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from conftest import GOOD_DESCRIPTION, make_skill
 
 from skilllint.findings import Finding
@@ -115,6 +116,28 @@ def test_comments_only_apply_to_their_own_skill(tmp_path):
     kept, suppressed = apply_suppressions(findings, [silent, loud])
     assert {f.path for f in kept} == {loud.path}
     assert suppressed == len(findings) - len(kept) > 0
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Add `<!-- skilllint-disable -->` to a file.\nSee `scripts/missing.py`.\n",
+        "```markdown\n<!-- skilllint-disable -->\n```\nSee `scripts/missing.py`.\n",
+        "~~~\n<!-- skilllint-disable-next-line -->\n~~~\nSee `scripts/missing.py`.\n",
+        "`<!-- skilllint-disable-next-line -->`\nSee `scripts/missing.py`.\n",
+    ],
+)
+def test_directive_quoted_as_an_example_suppresses_nothing(tmp_path, body):
+    kept, suppressed, findings = check(tmp_path, body)
+    assert "SL101" in ids(findings)
+    assert (kept, suppressed) == (findings, 0)
+
+
+def test_directive_after_a_closed_fence_still_applies(tmp_path):
+    body = "```\nexample\n```\n<!-- skilllint-disable SL101 -->\nSee `scripts/x.py`.\n"
+    kept, suppressed, _ = check(tmp_path, body)
+    assert "SL101" not in ids(kept)
+    assert suppressed == 1
 
 
 def test_malformed_comment_is_ignored(tmp_path):

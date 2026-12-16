@@ -127,13 +127,33 @@ def test_severity_override_changes_the_exit_code(tmp_path, capsys):
     assert code == 0
 
 
-def test_severity_override_can_raise_a_finding_to_an_error(tmp_path, capsys):
+def test_severity_override_lowered_to_info_still_fails_with_fail_on_info(tmp_path, capsys):
     make_skill(tmp_path, "notes", NO_FRONTMATTER)
     write_config(tmp_path, '[severity]\nSL001 = "info"\n')
 
-    _, rule_ids = reported(capsys, str(tmp_path), "--fail-on", "info")
+    code, rule_ids = reported(capsys, str(tmp_path), "--fail-on", "info")
 
+    assert code == 1
     assert rule_ids == {"SL001": "info"}
+
+
+def test_severity_override_lowered_to_info_passes_the_default_threshold(tmp_path, capsys):
+    make_skill(tmp_path, "notes", NO_FRONTMATTER)
+    write_config(tmp_path, '[severity]\nSL001 = "info"\n')
+
+    code, rule_ids = reported(capsys, str(tmp_path))
+
+    assert code == 0
+    assert rule_ids == {"SL001": "info"}
+
+
+def test_rule_ids_in_config_are_case_insensitive(tmp_path, capsys):
+    make_skill(tmp_path, "notes", NO_FRONTMATTER)
+    write_config(tmp_path, 'disable = ["sl001"]\n')
+    assert reported(capsys, str(tmp_path))[1] == {}
+
+    write_config(tmp_path, '[severity]\nsl001 = "info"\n')
+    assert reported(capsys, str(tmp_path))[1] == {"SL001": "info"}
 
 
 def test_config_flag_takes_precedence_over_discovery(tmp_path, capsys):

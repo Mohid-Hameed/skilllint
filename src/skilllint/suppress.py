@@ -5,6 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 
 from skilllint.findings import Finding
+from skilllint.refs import CODE_SPAN, OPENING_FENCE, closes_fence
 from skilllint.skill import Skill
 
 DIRECTIVE = re.compile(
@@ -14,6 +15,19 @@ DIRECTIVE = re.compile(
 EVERY_RULE = "*"
 
 
+def _next_non_blank_numbers(lines: list[tuple[int, str]]) -> list[int | None]:
+    """For each index, the line number of the first non-blank line at or after it.
+
+    Built in one backward pass so many directives, or a long run of blank lines,
+    never cause repeated scans.
+    """
+    following: list[int | None] = [None] * (len(lines) + 1)
+    for index in range(len(lines) - 1, -1, -1):
+        number, text = lines[index]
+        following[index] = number if text.strip() else following[index + 1]
+    return following
+
+
 class _Silenced:
     """The rules a skill's comments silence, for the whole file and for single lines."""
 
@@ -21,18 +35,26 @@ class _Silenced:
         self.whole_file: set[str] = set()
         self.by_line: defaultdict[int, set[str]] = defaultdict(set)
         lines = skill.body_lines
+        next_filled = _next_non_blank_numbers(lines)
+        open_fence: str | None = None
         for index, (_, text) in enumerate(lines):
-            for directive in DIRECTIVE.finditer(text):
+            if open_fence is not None:
+                if closes_fence(text, open_fence):
+                    open_fence = None
+                continue
+            opening = OPENING_FENCE.match(text)
+            if opening:
+                open_fence = opening.group(1)
+                continue
+            # A comment quoted in backticks documents the syntax; it is not a directive.
+            for directive in DIRECTIVE.finditer(CODE_SPAN.sub(" ", text)):
                 rule_ids = set(directive["ids"].upper().split()) or {EVERY_RULE}
                 if not directive["next"]:
                     self.whole_file |= rule_ids
                     continue
-                # Indexing, not slicing: copying the tail per comment is quadratic.
-                for position in range(index + 1, len(lines)):
-                    number, later = lines[position]
-                    if later.strip():
-                        self.by_line[number] |= rule_ids
-                        break
+                target = next_filled[index + 1]
+                if target is not None:
+                    self.by_line[target] |= rule_ids
 
     def covers(self, finding: Finding) -> bool:
         silenced = self.whole_file | self.by_line.get(finding.line, set())

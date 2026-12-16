@@ -60,7 +60,7 @@ def extract_refs(skill: Skill) -> list[Ref]:
                 continue
             refs.extend(_link_refs(text, number))
             refs.extend(_code_span_refs(text, number))
-        elif _closes_fence(text, open_fence):
+        elif closes_fence(text, open_fence):
             open_fence = None
         else:
             refs.extend(_fence_refs(text, number))
@@ -73,7 +73,7 @@ def _without_repeats(refs: list[Ref]) -> list[Ref]:
     return [ref for ref in refs if ref.kind == "link" or (ref.path, ref.line) not in linked]
 
 
-def _closes_fence(text: str, opener: str) -> bool:
+def closes_fence(text: str, opener: str) -> bool:
     stripped = text.strip()
     # A closing fence uses the same character, is at least as long, and has no info string.
     return len(stripped) >= len(opener) and set(stripped) == {opener[0]}

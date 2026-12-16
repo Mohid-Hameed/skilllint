@@ -78,6 +78,10 @@ def load_config(path: Path) -> Config:
     if not isinstance(severity_table, dict):
         raise ConfigError(f"{path}: 'severity' must be a table of rule ID = level")
 
+    # Comments accept any case, so the config does too.
+    disable = [rule_id.upper() for rule_id in disable]
+    severity_table = {rule_id.upper(): level for rule_id, level in severity_table.items()}
+
     for rule_id in [*disable, *severity_table]:
         if rule_id not in known_ids:
             raise ConfigError(f"{path}: unknown rule ID '{rule_id}'")

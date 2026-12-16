@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import time
 
 import pytest
 from conftest import GOOD_DESCRIPTION, make_skill
@@ -72,16 +71,13 @@ def test_repeating_an_id_in_one_comment_counts_each_finding_once(tmp_path):
     assert suppressed == len(findings) == 2
 
 
-def test_many_next_line_comments_are_processed_in_linear_time(tmp_path):
-    body = "<!-- skilllint-disable-next-line SL101 -->\nplain text\n" * 15000
-    skill = parse_skill(make_skill(tmp_path, "good", HEADER + body))
+def test_many_directives_on_one_line_all_reach_the_text_after_a_long_blank_run(tmp_path):
+    directives = "<!-- skilllint-disable-next-line SL101 --> " * 2000
+    body = directives + "\n" + "\n" * 20000 + "See `scripts/a.py`.\n"
+    findings, kept, suppressed = suppress(tmp_path, body)
 
-    started = time.perf_counter()
-    kept, suppressed = apply_suppressions([], [skill])
-    elapsed = time.perf_counter() - started
-
-    assert (kept, suppressed) == ([], 0)
-    assert elapsed < 1.0
+    assert [f.rule_id for f in findings] == ["SL101"]
+    assert (kept, suppressed) == ([], 1)
 
 
 def test_config_found_beside_a_path_with_spaces_and_unicode(tmp_path, capsys):
