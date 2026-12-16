@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from skilllint.findings import Finding, Severity
+from skilllint.findings import Finding, RuleDescription, Severity
 from skilllint.skill import Skill
 
 # A rule reports (line, message) pairs; run_rules attaches the rule id, severity and path,
@@ -18,14 +18,18 @@ SetCheck = Callable[[list[Skill]], Iterable[SetProblem]]
 @dataclass(frozen=True)
 class Rule:
     id: str
+    slug: str
     severity: Severity
+    summary: str
     check: SkillCheck
 
 
 @dataclass(frozen=True)
 class SetRule:
     id: str
+    slug: str
     severity: Severity
+    summary: str
     check: SetCheck
 
 
@@ -38,19 +42,23 @@ def _claim(rule_id: str) -> None:
         raise ValueError(f"rule {rule_id} is registered twice")
 
 
-def rule(rule_id: str, severity: Severity) -> Callable[[SkillCheck], SkillCheck]:
+def rule(
+    rule_id: str, slug: str, severity: Severity, summary: str
+) -> Callable[[SkillCheck], SkillCheck]:
     def register(check: SkillCheck) -> SkillCheck:
         _claim(rule_id)
-        RULES[rule_id] = Rule(rule_id, severity, check)
+        RULES[rule_id] = Rule(rule_id, slug, severity, summary, check)
         return check
 
     return register
 
 
-def set_rule(rule_id: str, severity: Severity) -> Callable[[SetCheck], SetCheck]:
+def set_rule(
+    rule_id: str, slug: str, severity: Severity, summary: str
+) -> Callable[[SetCheck], SetCheck]:
     def register(check: SetCheck) -> SetCheck:
         _claim(rule_id)
-        SET_RULES[rule_id] = SetRule(rule_id, severity, check)
+        SET_RULES[rule_id] = SetRule(rule_id, slug, severity, summary, check)
         return check
 
     return register
@@ -85,6 +93,11 @@ def run_rules(
                 Finding(registered_set.id, registered_set.severity, skill.path, line, message)
             )
     return sorted(findings, key=lambda finding: finding.sort_key)
+
+
+def describe_rules() -> list[RuleDescription]:
+    registered = sorted([*RULES.values(), *SET_RULES.values()], key=lambda item: item.id)
+    return [RuleDescription(item.id, item.slug, item.summary) for item in registered]
 
 
 # Imported last so the decorator above exists when the rule modules register themselves.
