@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import errno
 import os
 import re
+import stat
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -69,6 +71,9 @@ def split_lines(text: str) -> list[str]:
 
 
 def parse_skill(path: Path) -> Skill:
+    # Reading a named pipe named SKILL.md would block forever waiting for a writer.
+    if not stat.S_ISREG(os.stat(path).st_mode):
+        raise OSError(errno.EINVAL, "not a regular file", str(path))
     # utf-8-sig drops a leading BOM, which would otherwise hide the opening fence.
     text = path.read_text(encoding="utf-8-sig")
     lines = split_lines(text)
@@ -118,7 +123,7 @@ def _locate_flow_keys(source: str) -> dict[str, int]:
     """Key lines of a `{a: 1, b: 2}` mapping, which has no keys at the start of a line."""
     try:
         root = yaml.compose(source)
-    except yaml.YAMLError:
+    except (yaml.YAMLError, RecursionError):
         # SL002 reports the broken YAML; there are no keys to locate.
         return {}
     if not isinstance(root, yaml.MappingNode):
@@ -139,6 +144,9 @@ def _load_frontmatter(source: str) -> tuple[dict[str, object], ParseError | None
         line = mark.line + FRONTMATTER_FIRST_LINE if mark else FRONTMATTER_FIRST_LINE
         message = getattr(error, "problem", None) or str(error)
         return {}, ParseError(message, line)
+    except RecursionError:
+        # PyYAML parses flow collections recursively; absurd nesting exhausts the stack.
+        return {}, ParseError("nesting is too deep to parse", FRONTMATTER_FIRST_LINE)
     except ValueError as error:
         # PyYAML resolves 2024-13-45 as a timestamp, then fails to construct it with a
         # plain ValueError that carries no position.
