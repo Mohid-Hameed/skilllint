@@ -8,7 +8,7 @@ from skilllint.discover import discover_skill_files
 from skilllint.findings import Severity
 from skilllint.output.text import render_text
 from skilllint.rules import run_rules
-from skilllint.skill import parse_skill
+from skilllint.skill import Skill, parse_skill
 
 USAGE_ERROR = 2
 
@@ -43,7 +43,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"skilllint: {path} is not valid UTF-8 ({error.reason})", file=sys.stderr)
             unreadable += 1
 
-    findings = run_rules(skills)
+    def report_unreadable(skill: Skill, error: OSError) -> None:
+        nonlocal unreadable
+        # Reference rules touch bundled files; a permission problem there has no sensible
+        # finding, so name the path and keep the findings from the other rules and skills.
+        culprit = error.filename or skill.path
+        print(f"skilllint: cannot check {culprit}: {error.strerror or error}", file=sys.stderr)
+        unreadable += 1
+
+    findings = run_rules(skills, report_unreadable)
     print(render_text(findings, len(skills)))
     if unreadable:
         return USAGE_ERROR

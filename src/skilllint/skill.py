@@ -3,9 +3,12 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 import yaml
+
+from skilllint.refs import Ref, extract_refs
 
 FENCE = "---"
 FRONTMATTER_FIRST_LINE = 2
@@ -38,6 +41,11 @@ class Skill:
     def folder(self) -> Path:
         # A relative "SKILL.md" has an empty parent, so resolve it to get the folder's name.
         return Path(os.path.abspath(self.path)).parent
+
+    @cached_property
+    def refs(self) -> list[Ref]:
+        """File references found in the body; the reference rules all read the same list."""
+        return extract_refs(self)
 
     @property
     def has_frontmatter(self) -> bool:

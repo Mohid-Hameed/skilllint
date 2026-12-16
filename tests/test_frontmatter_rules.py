@@ -19,7 +19,9 @@ def test_valid_skill_has_no_findings(tmp_path):
 
 
 def test_all_rules_are_registered_in_order():
-    assert list(RULES) == [f"SL00{n}" for n in range(1, 9)]
+    assert [rule_id for rule_id in RULES if rule_id.startswith("SL0")] == [
+        f"SL00{n}" for n in range(1, 9)
+    ]
 
 
 def test_sl001_no_frontmatter(tmp_path):
