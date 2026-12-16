@@ -7,7 +7,7 @@ Agent skills fail silently: bad frontmatter means the skill never loads, and a d
 ## Usage
 
 ```
-skilllint check [PATH ...] [--exit-zero]
+skilllint check [PATH ...] [--format text|json|sarif] [--fail-on error|warning|info|never] [--exit-zero]
 ```
 
 `check` takes SKILL.md files or directories (default: the current directory) and searches directories recursively, skipping `.git`, `node_modules` and `.venv`. Each problem is printed as `path:line: severity rule-id message`, followed by a summary line. The summary always uses the plural wording ("1 errors").
@@ -22,9 +22,70 @@ Exit codes:
 
 | Code | Meaning |
 | ---- | ------- |
-| 0 | No errors, or `--exit-zero` was given |
-| 1 | At least one error finding |
+| 0 | No finding at or above the `--fail-on` level, or `--fail-on never` / `--exit-zero` was given |
+| 1 | At least one finding at or above the `--fail-on` level |
 | 2 | Usage error, a missing path, or a SKILL.md that could not be read or is not UTF-8 (the other skills are still checked and reported) |
+
+## Output format and failure level
+
+`--format` picks the output: `text` (the default), `json` or `sarif`.
+
+- `json` prints `{"version": 1, "summary": {"skills", "errors", "warnings", "infos"}, "findings": [{"rule", "severity", "path", "line", "message"}]}` with sorted keys and forward-slash paths.
+- `sarif` prints a SARIF 2.1.0 log with one run: the `skilllint` driver, one entry per rule, and one result per finding. The `info` severity is reported at SARIF level `note`.
+
+```
+$ skilllint check samples/frontmatter --format json --exit-zero
+{
+  "findings": [
+    {
+      "line": 1,
+      "message": "frontmatter is missing required field 'name'",
+      "path": "samples/frontmatter/broken-name/SKILL.md",
+      "rule": "SL003",
+      "severity": "error"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "infos": 0,
+    "skills": 2,
+    "warnings": 0
+  },
+  "version": 1
+}
+```
+
+`--fail-on` sets the lowest severity that makes the exit code 1:
+
+| Value | Exit code is 1 when there is |
+| ----- | ---------------------------- |
+| `error` (default) | an error |
+| `warning` | an error or a warning |
+| `info` | any finding |
+| `never` | never |
+
+`--exit-zero` is an alias for `--fail-on never` and wins over `--fail-on` if both are given. The exit code is 2 for unreadable files whatever the threshold. The document is still printed to stdout in that case, covering the skills that could be read, and the unreadable files are named on stderr.
+
+To upload findings to GitHub code scanning, write the SARIF file and let the upload step run even when the check fails:
+
+```yaml
+name: skilllint
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run skilllint check . --format sarif --fail-on warning > skilllint.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: skilllint.sarif
+```
 
 ## Rules
 

@@ -5,12 +5,21 @@ from pathlib import Path
 
 from skilllint import __version__
 from skilllint.discover import discover_skill_files
-from skilllint.findings import Severity
+from skilllint.findings import Finding, Severity, Summary
+from skilllint.output.json_out import render_json
+from skilllint.output.sarif import render_sarif
 from skilllint.output.text import render_text
-from skilllint.rules import run_rules
+from skilllint.rules import describe_rules, run_rules
 from skilllint.skill import Skill, parse_skill
 
 USAGE_ERROR = 2
+FORMATS = ("text", "json", "sarif")
+FAIL_ON_LEVELS = {
+    "error": Severity.ERROR,
+    "warning": Severity.WARNING,
+    "info": Severity.INFO,
+    "never": None,
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -19,8 +28,29 @@ def build_parser() -> argparse.ArgumentParser:
     subcommands = parser.add_subparsers(dest="command", required=True)
     check = subcommands.add_parser("check", help="check skill folders")
     check.add_argument("paths", nargs="*", default=["."], help="files or directories to check")
-    check.add_argument("--exit-zero", action="store_true", help="always exit 0, even with errors")
+    check.add_argument("--format", choices=FORMATS, default="text", help="output format")
+    check.add_argument(
+        "--fail-on",
+        choices=list(FAIL_ON_LEVELS),
+        default="error",
+        help="lowest severity that makes the exit code 1 (default: error)",
+    )
+    check.add_argument("--exit-zero", action="store_true", help="alias for --fail-on never")
     return parser
+
+
+def render(findings: list[Finding], skills: int, output_format: str) -> str:
+    if output_format == "json":
+        return render_json(findings, Summary.of(findings, skills))
+    if output_format == "sarif":
+        return render_sarif(findings, describe_rules())
+    return render_text(findings, skills)
+
+
+def fails(findings: list[Finding], threshold: Severity | None) -> bool:
+    if threshold is None:
+        return False
+    return any(finding.severity.rank <= threshold.rank for finding in findings)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -52,8 +82,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         unreadable += 1
 
     findings = run_rules(skills, report_unreadable)
-    print(render_text(findings, len(skills)))
+    print(render(findings, len(skills), args.format))
     if unreadable:
         return USAGE_ERROR
-    has_errors = any(finding.severity is Severity.ERROR for finding in findings)
-    return 1 if has_errors and not args.exit_zero else 0
+    threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]
+    return 1 if fails(findings, threshold) else 0

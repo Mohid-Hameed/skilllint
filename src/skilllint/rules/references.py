@@ -37,13 +37,20 @@ def _escapes_folder(normalized: str) -> bool:
 
 def _in_folder_refs(skill: Skill) -> Iterator[tuple[Ref, str]]:
     """Yield each reference that stays inside the skill folder with its normalized path."""
-    for ref in skill.refs:
+    # A file named twice on one line is one problem, not one per mention. Links go first so
+    # the kept mention is the one SL101 always checks, even when a code span of the same
+    # path would have been skipped as an example.
+    seen: set[tuple[str, int]] = set()
+    for ref in sorted(skill.refs, key=lambda candidate: candidate.kind != "link"):
         normalized = posixpath.normpath(ref.path)
-        if not _escapes_folder(normalized):
-            yield ref, normalized
+        key = (normalized, ref.line)
+        if _escapes_folder(normalized) or key in seen:
+            continue
+        seen.add(key)
+        yield ref, normalized
 
 
-@rule("SL101", Severity.ERROR)
+@rule("SL101", "missing-file", Severity.ERROR, "A file referenced from SKILL.md does not exist")
 def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
     top_level = {entry.name for entry in folder.iterdir()} | CONVENTIONAL_FOLDERS
@@ -57,7 +64,7 @@ def check_referenced_file_exists(skill: Skill) -> Iterator[Problem]:
             yield ref.line, f"referenced file does not exist: {ref.path}"
 
 
-@rule("SL102", Severity.ERROR)
+@rule("SL102", "reference-escapes-folder", Severity.ERROR, "A link target escapes the skill folder")
 def check_reference_stays_in_folder(skill: Skill) -> Iterator[Problem]:
     # Only link targets are checked: `/tmp/out.txt` or `../x` in a command is often an
     # example of the user's own files, while a link target is meant to be bundled.
@@ -66,7 +73,12 @@ def check_reference_stays_in_folder(skill: Skill) -> Iterator[Problem]:
             yield ref.line, f"reference escapes the skill folder: {ref.path}"
 
 
-@rule("SL103", Severity.WARNING)
+@rule(
+    "SL103",
+    "script-not-runnable",
+    Severity.WARNING,
+    "A referenced script has no exec bit and no shebang",
+)
 def check_script_is_runnable(skill: Skill) -> Iterator[Problem]:
     folder = skill.folder
     for ref, normalized in _in_folder_refs(skill):
@@ -82,7 +94,7 @@ def check_script_is_runnable(skill: Skill) -> Iterator[Problem]:
             yield ref.line, f"script is not executable and has no shebang: {ref.path}"
 
 
-@rule("SL104", Severity.INFO)
+@rule("SL104", "unreferenced-file", Severity.INFO, "A bundled file is never referenced in SKILL.md")
 def check_bundled_file_is_referenced(skill: Skill) -> Iterator[Problem]:
     # The finding is about the folder rather than a line of SKILL.md, so it points at line 1.
     folder = skill.folder

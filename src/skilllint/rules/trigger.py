@@ -62,7 +62,7 @@ def _description(skill: Skill) -> str | None:
     return None
 
 
-@rule("SL201", Severity.WARNING)
+@rule("SL201", "description-too-short", Severity.WARNING, "description has fewer than 8 words")
 def check_description_length_in_words(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
@@ -76,7 +76,7 @@ def check_description_length_in_words(skill: Skill) -> Iterator[Problem]:
         )
 
 
-@rule("SL202", Severity.WARNING)
+@rule("SL202", "vague-description", Severity.WARNING, "description uses vague wording")
 def check_description_wording(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
@@ -89,7 +89,12 @@ def check_description_wording(skill: Skill) -> Iterator[Problem]:
         )
 
 
-@rule("SL203", Severity.INFO)
+@rule(
+    "SL203",
+    "no-trigger-clause",
+    Severity.INFO,
+    "description has no trigger clause such as 'Use when'",
+)
 def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
     description = _description(skill)
     if description is None:
@@ -126,7 +131,12 @@ def jaccard(first: frozenset[str], second: frozenset[str]) -> float:
     return len(first & second) / len(union)
 
 
-@set_rule("SL204", Severity.WARNING)
+@set_rule(
+    "SL204",
+    "overlapping-description",
+    Severity.WARNING,
+    "description overlaps with another skill's",
+)
 def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
     described = [
         (skill, tokenize(text))
