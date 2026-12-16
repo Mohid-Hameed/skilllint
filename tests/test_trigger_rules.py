@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from conftest import findings_for
+from conftest import findings_for, make_skill
+
+from skilllint.rules import run_rules
+from skilllint.rules.trigger import jaccard, tokenize
+from skilllint.skill import parse_skill
 
 GOOD_DESCRIPTION = "Extract text and tables from PDF files. Use when the user asks to read a PDF."
 
@@ -66,3 +70,52 @@ def test_trigger_rules_stay_quiet_when_description_is_missing_or_not_text(tmp_pa
     for description in ("description:", "description: 42", "other: value"):
         findings = findings_for(tmp_path, skill_text(description), folder="good")
         assert [f for f in findings if f.rule_id.startswith("SL2")] == [], description
+
+
+def test_tokenize_lowercases_and_drops_short_words_and_stopwords():
+    assert tokenize("Use the PDF to Extract Text, 42 of it!") == {"pdf", "extract", "text"}
+
+
+def test_jaccard_of_fixed_descriptions():
+    first = tokenize("Extract text from PDF files")
+    second = tokenize("Extract text from PDF documents")
+    assert first == {"extract", "text", "pdf", "files"}
+    assert jaccard(first, second) == 0.6
+
+
+def test_jaccard_of_disjoint_and_empty_sets_is_zero():
+    assert jaccard(tokenize("alpha beta"), tokenize("gamma delta")) == 0.0
+    assert jaccard(frozenset(), frozenset()) == 0.0
+
+
+def overlap_findings(tmp_path, descriptions):
+    skills = [
+        parse_skill(
+            make_skill(tmp_path, folder, f"---\nname: {folder}\ndescription: {text}\n---\n# X\n")
+        )
+        for folder, text in descriptions.items()
+    ]
+    return [f for f in run_rules(skills) if f.rule_id == "SL204"]
+
+
+def test_sl204_reports_only_the_colliding_pair_once_on_the_later_path(tmp_path):
+    findings = overlap_findings(
+        tmp_path,
+        {
+            "pdf-tools": "Extract text and tables from PDF files. Use when the user reads PDF.",
+            "pdf-helper": "Extract text and tables from PDF documents. Use when user reads PDF.",
+            "calendar": "Schedule meetings and send invitations. Use when the user books rooms.",
+        },
+    )
+    assert [(f.path.parent.name, f.line, f.severity.value, f.message) for f in findings] == [
+        (
+            "pdf-tools",
+            3,
+            "warning",
+            "description overlaps with skill 'pdf-helper' (similarity 0.71)",
+        )
+    ]
+
+
+def test_sl204_ignores_skills_without_a_usable_description(tmp_path):
+    assert overlap_findings(tmp_path, {"one": "''", "two": "''"}) == []

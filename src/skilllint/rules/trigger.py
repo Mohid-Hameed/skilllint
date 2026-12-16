@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from itertools import combinations
 
 from skilllint.findings import Severity
-from skilllint.rules import Problem, rule
+from skilllint.rules import Problem, SetProblem, rule, set_rule
 from skilllint.skill import Skill
 
 MIN_DESCRIPTION_WORDS = 8
@@ -19,6 +20,20 @@ VAGUE_PHRASES = (
     "misc",
 )
 TRIGGER_CLAUSES = ("use when", "use this when", "use for", "when the user", "when asked")
+
+OVERLAP_THRESHOLD = 0.5
+# Words that open most descriptions ("Use when the user asks to ...") say nothing about the
+# topic, so counting them would make unrelated skills look alike.
+STOPWORDS = frozenset(
+    """
+    the and for with this that are was were been being has have had can could will would
+    should may might shall not but nor yet its their them they then than these those you your
+    our from into onto over under about after before via per any all each other such
+    use uses used using when whenever user users asks asked asking want wants need needs
+    skill skills also just only more most some
+    """.split()
+)
+WORD_PATTERN = re.compile(r"[^\W\d_]{3,}")
 
 # Whole-word match, so "etc" does not fire inside "etcd" and "things" not inside "anything".
 VAGUE_PATTERN = re.compile(
@@ -75,3 +90,33 @@ def check_description_has_trigger_clause(skill: Skill) -> Iterator[Problem]:
             skill.key_line("description"),
             "description has no trigger clause such as 'Use when ...'",
         )
+
+
+def tokenize(text: str) -> frozenset[str]:
+    """Lowercase words of three or more letters, without stopwords."""
+    return frozenset(WORD_PATTERN.findall(text.lower())) - STOPWORDS
+
+
+def jaccard(first: frozenset[str], second: frozenset[str]) -> float:
+    union = first | second
+    if not union:
+        return 0.0
+    return len(first & second) / len(union)
+
+
+@set_rule("SL204", Severity.WARNING)
+def check_description_overlap(skills: list[Skill]) -> Iterator[SetProblem]:
+    described = [
+        (skill, tokenize(text))
+        for skill in sorted(skills, key=lambda skill: skill.path)
+        if (text := _description(skill)) is not None
+    ]
+    for (earlier, earlier_words), (later, later_words) in combinations(described, 2):
+        similarity = jaccard(earlier_words, later_words)
+        if similarity >= OVERLAP_THRESHOLD:
+            yield (
+                later,
+                later.key_line("description"),
+                f"description overlaps with skill '{earlier.folder.name}' "
+                f"(similarity {similarity:.2f})",
+            )

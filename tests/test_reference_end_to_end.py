@@ -107,18 +107,22 @@ def test_script_without_shebang_warns_until_it_gets_the_exec_bit(tmp_path):
 def test_each_skill_resolves_references_against_its_own_folder_not_the_working_directory(
     tmp_path,
 ):
-    body = (
-        "---\nname: {name}\ndescription: "
-        + GOOD_DESCRIPTION
-        + "\n---\nRun `scripts/only-here.py`.\n"
-    )
+    body = "---\nname: {name}\ndescription: {description}\n---\nRun `scripts/only-here.py`.\n"
     make_skill(
         tmp_path,
         "has-script",
-        body.format(name="has-script"),
+        body.format(name="has-script", description=GOOD_DESCRIPTION),
         {"scripts/only-here.py": "#!/usr/bin/env python3\n"},
     )
-    make_skill(tmp_path, "no-script", body.format(name="no-script"))
+    # A different description keeps SL204 out of the expected output.
+    make_skill(
+        tmp_path,
+        "no-script",
+        body.format(
+            name="no-script",
+            description="Books meeting rooms and sends invites. Use when the user plans a meeting.",
+        ),
+    )
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "only-here.py").write_text("#!/usr/bin/env python3\n")
 

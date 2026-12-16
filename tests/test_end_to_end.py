@@ -11,6 +11,9 @@ from conftest import GOOD_DESCRIPTION, make_skill
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOOD_SKILL = "---\nname: {name}\ndescription: " + GOOD_DESCRIPTION + "\n---\n\n# Body\n"
+# Skills in one run need unrelated descriptions, or SL204 adds findings to the expected output.
+ROOMS_DESCRIPTION = "Books meeting rooms and sends invites. Use when the user plans a meeting."
+TRANSLATE_DESCRIPTION = "Translates text between languages. Use when the user needs translation."
 SL005_MESSAGE = (
     "name 'Bad_Name' must be lowercase letters, digits and hyphens, at most 64 characters"
 )
@@ -32,12 +35,12 @@ def test_project_tree_reports_every_problem_in_order_and_skips_vendored_folders(
     make_skill(
         tmp_path,
         ".claude/skills/scratch",
-        f"---\nname: Bad_Name\ndescription: {GOOD_DESCRIPTION}\nowner: me\n---\n",
+        f"---\nname: Bad_Name\ndescription: {ROOMS_DESCRIPTION}\nowner: me\n---\n",
     )
     make_skill(
         tmp_path,
         "skills/long",
-        f"---\nname: long\ndescription: {GOOD_DESCRIPTION} {'x' * 1025}\n---\n",
+        f"---\nname: long\ndescription: {TRANSLATE_DESCRIPTION} {'x' * 1025}\n---\n",
     )
     for vendored in (".git/hooks/x", "node_modules/pkg", ".venv/lib/y"):
         make_skill(tmp_path, vendored, "# not a skill\n")
