@@ -3,6 +3,6 @@
   description: Lint agent skill folders
   entry: skilllint check
   language: python
-  files: 'SKILL\.md$|/(scripts|references|assets)/'
+  files: '(^|/)(SKILL\.md|\.skilllint\.toml)$|(^|/)(scripts|references|assets)/'
   pass_filenames: false
   args: ["."]

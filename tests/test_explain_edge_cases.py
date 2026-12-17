@@ -128,6 +128,11 @@ def test_precommit_hook_file_defines_the_documented_hook():
     pattern = re.compile(hook["files"])
     for path in [
         "SKILL.md",
+        ".skilllint.toml",
+        "scripts/run.py",
+        "references/x.md",
+        "assets/logo.png",
+        "skills/.skilllint.toml",
         "skills/pdf-tools/SKILL.md",
         "skills/pdf-tools/scripts/run.py",
         "skills/pdf tools/references/guía ü.md",
@@ -138,6 +143,8 @@ def test_precommit_hook_file_defines_the_documented_hook():
         "README.md",
         "skills/pdf-tools/notes.md",
         "skills/pdf-tools/SKILL.md.bak",
+        "OLD_SKILL.md",
+        "docs/skilllint.toml",
         "src/skilllint/cli.py",
     ]:
         assert not pattern.search(path), path

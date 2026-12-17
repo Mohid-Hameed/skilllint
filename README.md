@@ -113,17 +113,15 @@ jobs:
 
 ## Pre-commit
 
-Add skilllint to `.pre-commit-config.yaml`. The hook runs `skilllint check .` whenever a `SKILL.md` or a file under `scripts/`, `references/` or `assets/` changes.
+Add skilllint to `.pre-commit-config.yaml`. The hook runs `skilllint check .` whenever a `SKILL.md`, a `.skilllint.toml` or a file under `scripts/`, `references/` or `assets/` changes.
 
 ```yaml
 repos:
-  - repo: https://github.com/OWNER/skilllint
+  - repo: https://github.com/Mohid-Hameed/skilllint
     rev: v0.1.0
     hooks:
       - id: skilllint
 ```
-
-Replace `OWNER` and `rev` with the repository and tag you install from.
 
 ## Trigger quality
 

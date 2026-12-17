@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import sys
 import pytest
 from conftest import GOOD_DESCRIPTION, make_skill
 
-from skilllint.cli import main
+from skilllint.cli import main, run
 from skilllint.findings import Severity
 from skilllint.rules import RULES, SET_RULES, rule, set_rule
 
@@ -87,9 +88,9 @@ def test_rules_and_explain_output_survives_an_ascii_only_terminal():
         assert b"Traceback" not in completed.stderr
 
 
-def test_closed_output_pipe_ends_quietly_without_a_python_error_dump():
+def test_console_entry_point_ends_quietly_when_the_output_pipe_closes():
     process = subprocess.Popen(
-        [sys.executable, "-m", "skilllint", "rules"],
+        [sys.executable, "-c", "from skilllint.cli import run; run()", "rules"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         stdin=subprocess.DEVNULL,
@@ -128,3 +129,35 @@ def test_yaml_alias_bomb_in_name_does_not_flood_the_report(tmp_path):
 
     assert b"Traceback" not in completed.stderr
     assert len(completed.stdout) < 100_000
+
+
+def test_run_exits_one_with_stdout_redirected_when_the_pipe_is_broken(monkeypatch):
+    def broken_main():
+        raise BrokenPipeError
+
+    redirected = []
+    monkeypatch.setattr("skilllint.cli.main", broken_main)
+    monkeypatch.setattr("skilllint.cli.os.dup2", lambda source, target: redirected.append(target))
+
+    with pytest.raises(SystemExit) as raised:
+        run()
+
+    assert raised.value.code == 1
+    assert len(redirected) == 1
+
+
+@pytest.mark.parametrize("name_value", ["[a, b]", "{a: 1}"])
+def test_collection_name_is_one_sl005_finding_and_no_sl006(name_value, tmp_path, capsys):
+    skill = make_skill(
+        tmp_path,
+        "listed",
+        f"---\nname: {name_value}\ndescription: {GOOD_DESCRIPTION}\n---\n",
+    )
+
+    main(["check", str(skill), "--format", "json"])
+
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    name_findings = [finding for finding in findings if finding["rule"] in {"SL005", "SL006"}]
+    assert [
+        (finding["rule"], finding["line"], finding["message"]) for finding in name_findings
+    ] == [("SL005", 2, "name must be a string, not a list or mapping")]

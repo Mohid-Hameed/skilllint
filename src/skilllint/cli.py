@@ -1,7 +1,9 @@
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NoReturn
 
 from skilllint import __version__
 from skilllint.config import CONFIG_NAME, Config, ConfigError, find_config, load_config
@@ -136,3 +138,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return USAGE_ERROR
     threshold = None if args.exit_zero else FAIL_ON_LEVELS[args.fail_on]
     return 1 if fails(findings, threshold) else 0
+
+
+def run() -> NoReturn:
+    """Console entry point: run `main` and end quietly if the reader of stdout goes away."""
+    try:
+        exit_code = main()
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # Point stdout at devnull so the interpreter's exit-time flush does not print a
+        # second error (for example after `skilllint rules | head`).
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        exit_code = 1
+    sys.exit(exit_code)

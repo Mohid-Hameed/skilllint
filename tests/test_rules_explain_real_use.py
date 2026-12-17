@@ -2,29 +2,38 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import shlex
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 from conftest import GOOD_DESCRIPTION, PDF_READER_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
+
+from skilllint.cli import main
 
 PROJECT_ROOT = Path(__file__).parent.parent
 FINDING_LINE = re.compile(r"^.+:\d+: (error|warning|info) (SL\d{3}) ")
 SARIF_LEVELS = {"error": "error", "warning": "warning", "info": "note"}
 
 
-def run_skilllint(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "skilllint", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        check=False,
+def run_skilllint(cwd: Path, *args: str) -> SimpleNamespace:
+    """Run `main` in-process from `cwd`; finding paths are relative to the working directory."""
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with (
+        contextlib.chdir(cwd),
+        contextlib.redirect_stdout(stdout),
+        contextlib.redirect_stderr(stderr),
+    ):
+        returncode = main(list(args))
+    return SimpleNamespace(
+        returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue()
     )
 
 
