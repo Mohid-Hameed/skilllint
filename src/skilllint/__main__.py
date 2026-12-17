@@ -1,5 +1,3 @@
-import sys
+from skilllint.cli import run
 
-from skilllint.cli import main
-
-sys.exit(main())
+run()
