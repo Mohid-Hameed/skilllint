@@ -1,81 +1,182 @@
 # skilllint
 
-Lint agent skill folders offline.
+Lint agent skill folders (SKILL.md plus bundled files) offline: frontmatter, dead file references, and descriptions too vague or too similar to trigger.
 
-Agent skills fail silently: bad frontmatter means the skill never loads, and a dead file path makes the agent run a command that does not exist. Vague or near-identical descriptions mean the agent never picks the skill, or picks the wrong one.
+## The problem
 
-## Install
+Agent skills are folders with a `SKILL.md` file (YAML frontmatter plus Markdown instructions) and bundled scripts, references and assets. Claude Code, Codex and Cursor load them, and a broken skill fails silently:
 
-From a checkout, with Python 3.11 or newer:
+- Bad frontmatter means the skill never loads.
+- A dead `scripts/convert.py` path means the agent runs a command that does not exist.
+- A vague description means the agent never picks the skill. Two near-identical descriptions mean it may pick the wrong one.
 
+Today authors find out only when an agent misbehaves. skilllint is an offline CLI that checks a folder of skills and reports each problem with a file, a line and a rule ID. It prints text, JSON or SARIF and exits non-zero, so it fits in a pre-commit hook or CI.
+
+## How it works
+
+The pipeline is discover, parse, rules, suppress, report.
+
+```mermaid
+flowchart LR
+  A[CLI args] --> B[discover SKILL.md files]
+  B --> C[parse Skill: frontmatter + body lines]
+  C --> D[per-skill rules SL0xx SL1xx SL2xx]
+  C --> E[set rules: description overlap SL204]
+  F[.skilllint.toml] --> G[config: disable / severity]
+  D --> H[findings]
+  E --> H
+  H --> G
+  G --> I[inline suppressions]
+  I --> J{format}
+  J --> K[text]
+  J --> L[JSON]
+  J --> M[SARIF 2.1.0]
+  I --> N[exit code via --fail-on]
 ```
-uv tool install .
-```
 
-or `pip install .`. Both put a `skilllint` command on the path. The only runtime dependency is PyYAML.
+Data flow:
 
-## Usage
+1. `discover.py` walks the given paths and collects every `SKILL.md`, skipping `.git`, `node_modules` and `.venv`. The skill folder is the parent directory of each `SKILL.md`.
+2. `skill.py` parses each file into a `Skill` dataclass: path, folder, raw text, frontmatter dict (PyYAML `safe_load`), frontmatter end line, body lines with absolute line numbers, and a parse error if one occurred.
+3. `rules/` holds plain functions registered with a `@rule(...)` decorator. Per-skill rules take one `Skill` and yield findings. Set rules take the whole list of skills and are used for cross-skill overlap. Modules: `frontmatter.py` (SL0xx), `references.py` (SL1xx, which uses `refs.py` to pull path candidates out of body lines) and `trigger.py` (SL2xx).
+4. `findings.py` defines `Severity` (error, warning, info) and a frozen `Finding` (rule ID, severity, path, line, message). Findings are sorted by path, line and rule ID so output is stable.
+5. `config.py` loads `.skilllint.toml` with `tomllib`, which can disable rules or override severities. `suppress.py` applies `<!-- skilllint-disable ... -->` and `<!-- skilllint-disable-next-line ... -->` comments.
+6. `output/` has `text.py`, `json_out.py` and `sarif.py`. Each takes the findings and returns a string.
+7. `cli.py` uses argparse with `check`, `rules` and `explain` subcommands and the flags `--format`, `--fail-on`, `--exit-zero` and `--config`. The exit code is 1 if any finding is at or above the fail-on level, 0 otherwise, and 2 on usage errors.
+
+The only runtime dependency is PyYAML. Nothing touches the network.
+
+Main trade-offs:
+
+- **Fixed heuristics, no model.** Description checks (length, vague phrases, a "use when" style clause) are word lists and counts. They run offline and give the same result every time, but they cannot judge meaning.
+- **Word overlap, not semantics.** SL204 compares content-word sets with Jaccard similarity. It catches descriptions that share most of their words. It will miss two descriptions that mean the same thing in different words.
+- **Path detection is conservative.** Links are always checked. Paths in inline code and fenced blocks are checked only when they start with something in the skill folder or with `scripts/`, `references/`, `assets/` or `templates/`, so examples like `src/app.py` stay quiet. Paths built at run time (`scripts/$NAME.py`) are not followed.
+- **One dependency.** PyYAML parses frontmatter. Everything else is the standard library.
+
+## What's different
+
+| | skilllint | markdownlint | Show HN SKILL.md linter | skill-creator templates / manual review |
+| --- | --- | --- | --- | --- |
+| Knows skill frontmatter fields | Yes (SL001 to SL008) | No | Yes | Templates only; nothing checked afterwards |
+| Resolves referenced files against the skill folder | Yes (SL101 to SL104) | No | No, checks `SKILL.md` alone | No |
+| Flags paths that escape the folder, scripts without shebang or exec bit, unreferenced bundled files | Yes | No | No | No |
+| Description quality checks (length, vague wording, trigger clause) | Yes (SL201 to SL203) | No | Rule-based checks on `SKILL.md` | Manual |
+| Compares descriptions across sibling skills | Yes (SL204) | No | No | Manual; easy to miss with dozens of skills |
+| SARIF 2.1.0 output for code-scanning UIs | Yes | Not claimed here | No | No |
+| Config file and inline suppressions | `.skilllint.toml` and HTML comments | Not compared here | Not compared here | n/a |
+
+The markdownlint and Show HN comparisons are based on what each tool is described to check. skilllint does not replace markdownlint for general Markdown style.
+
+## Quickstart
+
+Requires Python 3.11 or newer. The steps are the same on macOS and Linux.
+
+1. Install [uv](https://docs.astral.sh/uv/) if you do not have it (on macOS, `brew install uv` also works):
+
+   ```
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. Clone the repository and install the dependencies:
+
+   ```
+   git clone https://github.com/Mohid-Hameed/skilllint
+   cd skilllint
+   uv sync
+   ```
+
+3. Run it from the checkout with `uv run skilllint ...`. To put a `skilllint` command on your path instead, run `uv tool install .` (or `pip install .`) from the checkout.
+
+### Usage
 
 ```
 skilllint check [PATH ...] [--format text|json|sarif] [--fail-on error|warning|info|never] [--exit-zero] [--config PATH]
+skilllint rules
+skilllint explain RULE_ID
 ```
 
-`check` takes SKILL.md files or directories (default: the current directory) and searches directories recursively, skipping `.git`, `node_modules` and `.venv`. Each problem is printed as `path:line: severity rule-id message`, followed by a summary line. The summary always uses the plural wording ("1 errors"). It counts errors, warnings and suppressions only: info findings are printed but not counted, and `--format json` reports them as `infos`.
+`check` takes `SKILL.md` files or directories (default: the current directory) and searches directories recursively. Each finding is printed as `path:line: severity rule-id message`, followed by a summary line.
+
+Exit codes: 0 when no finding is at or above the `--fail-on` level (or `--fail-on never` / `--exit-zero` is given), 1 when at least one is, and 2 for a usage error, a missing path, or a `SKILL.md` that cannot be read.
+
+Broken frontmatter:
 
 ```
-$ skilllint check samples/frontmatter --exit-zero
+$ uv run skilllint check samples/frontmatter --exit-zero
 samples/frontmatter/broken-name/SKILL.md:1: error SL003 frontmatter is missing required field 'name'
 Checked 2 skills: 1 errors, 0 warnings, 0 suppressed
 ```
 
-Exit codes:
-
-| Code | Meaning |
-| ---- | ------- |
-| 0 | No finding at or above the `--fail-on` level, or `--fail-on never` / `--exit-zero` was given |
-| 1 | At least one finding at or above the `--fail-on` level |
-| 2 | Usage error, a missing path, or a SKILL.md that could not be read or is not UTF-8 (the other skills are still checked and reported) |
-
-## Output format and failure level
-
-`--format` picks the output: `text` (the default), `json` or `sarif`.
-
-- `json` prints `{"version": 1, "summary": {"skills", "errors", "warnings", "infos", "suppressed"}, "findings": [{"rule", "severity", "path", "line", "message"}]}` with sorted keys and forward-slash paths.
-- `sarif` prints a SARIF 2.1.0 log with one run: the `skilllint` driver, one entry per rule, and one result per finding. The `info` severity is reported at SARIF level `note`.
+A dead script path and an unused bundled file:
 
 ```
-$ skilllint check samples/frontmatter --format json --exit-zero
-{
-  "findings": [
-    {
-      "line": 1,
-      "message": "frontmatter is missing required field 'name'",
-      "path": "samples/frontmatter/broken-name/SKILL.md",
-      "rule": "SL003",
-      "severity": "error"
-    }
-  ],
-  "summary": {
-    "errors": 1,
-    "infos": 0,
-    "skills": 2,
-    "suppressed": 0,
-    "warnings": 0
-  },
-  "version": 1
-}
+$ uv run skilllint check samples/references --exit-zero
+samples/references/report-builder/SKILL.md:1: info SL104 bundled file is never referenced: assets/logo.txt
+samples/references/report-builder/SKILL.md:10: error SL101 referenced file does not exist: scripts/convert.py
+Checked 1 skills: 1 errors, 0 warnings, 0 suppressed
 ```
 
-`--fail-on` sets the lowest severity that makes the exit code 1:
+Two skills with near-identical descriptions:
 
-| Value | Exit code is 1 when there is |
-| ----- | ---------------------------- |
-| `error` (default) | an error |
-| `warning` | an error or a warning |
-| `info` | any finding |
-| `never` | never |
+```
+$ uv run skilllint check samples/overlap --exit-zero
+samples/overlap/pdf-tools/SKILL.md:3: warning SL204 description overlaps with skill 'pdf-helper' (similarity 0.92)
+Checked 2 skills: 0 errors, 1 warnings, 0 suppressed
+```
 
-`--exit-zero` is an alias for `--fail-on never` and wins over `--fail-on` if both are given. The exit code is 2 for unreadable files whatever the threshold. The document is still printed to stdout in that case, covering the skills that could be read, and the unreadable files are named on stderr.
+Config and suppressions. In `samples/configured`, the config disables SL203 and comments in `SKILL.md` silence two dead references. The summary counts the two comment suppressions:
+
+```
+$ uv run skilllint check samples/configured --exit-zero
+samples/configured/notes-skill/SKILL.md:3: warning SL201 description is too short to trigger reliably (3 words, want at least 8)
+Checked 1 skills: 0 errors, 1 warnings, 2 suppressed
+```
+
+Explain a rule:
+
+```
+$ uv run skilllint explain SL204
+SL204 trigger-overlap (warning)
+
+description overlaps with another skill's
+
+Why it matters: When two descriptions share most of their words, the agent may pick the wrong skill or neither.
+
+How to fix: Reword each description to name what is distinct about its skill, or merge the two skills.
+```
+
+SARIF output for code scanning: `uv run skilllint check samples/references --format sarif --exit-zero` prints a SARIF 2.1.0 log with one run, the `skilllint` driver (version 0.1.0), one entry per rule, and one result per finding. The `info` severity is reported at SARIF level `note`. For the run above, SL104 appears at level `note` on line 1 and SL101 at level `error` on line 10.
+
+### Configuration
+
+`skilllint check` reads `.skilllint.toml` from `--config PATH`, or else from the first checked path or its nearest parent directory that has one. An unknown rule ID in the file is a usage error (exit 2).
+
+```toml
+disable = ["SL203"]
+
+[severity]
+SL104 = "warning"
+```
+
+Comments in `SKILL.md` silence findings for that file:
+
+- `<!-- skilllint-disable SL202 SL203 -->` silences those rules for the whole file.
+- `<!-- skilllint-disable-next-line SL101 -->` silences those rules on the next non-blank line.
+- With no IDs, every rule is silenced.
+
+Comments inside fenced code blocks or backticks are ignored. Malformed comments or unknown rule IDs are reported on stderr and silence nothing.
+
+### Pre-commit and CI
+
+The repository ships a `.pre-commit-hooks.yaml`. Add it to `.pre-commit-config.yaml` and replace `rev` with a release tag:
+
+```yaml
+repos:
+  - repo: https://github.com/Mohid-Hameed/skilllint
+    rev: REPLACE_WITH_LATEST_TAG
+    hooks:
+      - id: skilllint
+```
 
 To upload findings to GitHub code scanning, write the SARIF file and let the upload step run even when the check fails:
 
@@ -98,9 +199,7 @@ jobs:
           sarif_file: skilllint.sarif
 ```
 
-## Rules
-
-`skilllint rules` lists every rule and `skilllint explain SL204` prints the rationale and fix for one.
+### Rules
 
 | ID | Slug | Severity | Summary |
 | -- | ---- | -------- | ------- |
@@ -121,87 +220,34 @@ jobs:
 | SL203 | no-trigger-clause | info | description has no trigger clause such as 'Use when' |
 | SL204 | trigger-overlap | warning | description overlaps with another skill's |
 
-## Pre-commit
+### Not yet implemented
 
-Add skilllint to `.pre-commit-config.yaml`, replacing `rev` with the latest release tag. The hook runs `skilllint check .` whenever a `SKILL.md`, a `.skilllint.toml` or a file under `scripts/`, `references/` or `assets/` changes.
+None. All planned features are implemented.
 
-```yaml
-repos:
-  - repo: https://github.com/Mohid-Hameed/skilllint
-    rev: REPLACE_WITH_LATEST_TAG
-    hooks:
-      - id: skilllint
-```
-
-The hook's `files` pattern is `(^|/)(SKILL\.md|\.skilllint\.toml)$|(^|/)(scripts|references|assets)/`. It differs from the plain `SKILL\.md$|/(scripts|references|assets)/` in three ways. The anchors stop `OLD_SKILL.md` from matching. `scripts/` at the repository root matches, which a leading `/` would miss. A change to `.skilllint.toml` re-runs the check, because it can disable rules or change severities.
-
-## Trigger quality
-
-The agent picks a skill from its `description`, so these rules check the text without calling a model. All of them report at the line of the `description:` key, and skip skills whose description is missing or not text (SL002 and SL004 cover those).
-
-- SL201 counts whitespace-separated words and wants at least 8.
-- SL202 reports the first of these phrases, matched as whole words and ignoring case, across line folds: `helps with`, `a skill for`, `various`, `stuff`, `things`, `etc`, `and more`, `misc`. `etcd` does not match `etc`.
-- SL203 looks for one of `use when`, `use this when`, `use for`, `when the user`, `when asked`.
-- SL204 lowercases each description, keeps words of three or more letters, drops common filler (`the`, `and`, `with`, `use`, `when`, `user`, `skill` and similar) and compares the word sets of every pair of skills in the run by Jaccard similarity (shared words divided by all words). Pairs at 0.50 or above are reported once, on the skill whose path sorts later, naming the earlier one. If two checked skills share a folder name, the earlier one is named by its folder path as given on the command line.
-
-The two skills in `samples/overlap` describe nearly the same job:
+## Project structure and tests
 
 ```
-$ skilllint check samples/overlap --exit-zero
-samples/overlap/pdf-tools/SKILL.md:3: warning SL204 description overlaps with skill 'pdf-helper' (similarity 0.92)
-Checked 2 skills: 0 errors, 1 warnings, 0 suppressed
+src/skilllint/
+  cli.py          argparse CLI: check, rules, explain
+  discover.py     find SKILL.md files
+  skill.py        parse a SKILL.md into a Skill
+  refs.py         extract path candidates from the body
+  findings.py     Severity, Finding, Summary
+  config.py       .skilllint.toml loading
+  suppress.py     inline disable comments
+  rules/          frontmatter.py, references.py, trigger.py
+  output/         text.py, json_out.py, sarif.py
+samples/          example skill folders used in this README
+tests/            pytest suite
+.pre-commit-hooks.yaml
 ```
 
-## Config and suppressions
-
-`skilllint check` reads `.skilllint.toml` from `--config PATH`, or else from the first checked path or the nearest parent directory that has one. An unknown rule ID in the file is a usage error (exit 2).
-
-```toml
-disable = ["SL203"]
-
-[severity]
-SL104 = "warning"
-```
-
-Comments in SKILL.md silence findings for that file:
-
-- `<!-- skilllint-disable SL202 SL203 -->` silences those rules for the whole file.
-- `<!-- skilllint-disable-next-line SL101 -->` silences those rules on the next non-blank line.
-- With no IDs, every rule is silenced.
-
-Rule IDs are case-insensitive in both places. A comment inside a fenced code block or between backticks is documentation, not a directive, and is ignored. A comment that starts with `skilllint-disable` but is malformed (`SL101, SL103` with a comma) or names an unknown rule is reported on stderr with its file and line, and silences nothing.
-
-Findings silenced by comments are counted in the summary line and in `summary.suppressed` of the JSON output. Rules turned off in `.skilllint.toml` are not counted. In `samples/configured`, the config disables SL203 and a comment silences two dead references:
+Run the tests:
 
 ```
-$ skilllint check samples/configured --exit-zero
-samples/configured/notes-skill/SKILL.md:3: warning SL201 description is too short to trigger reliably (3 words, want at least 8)
-Checked 1 skills: 0 errors, 1 warnings, 2 suppressed
+uv run pytest
 ```
 
-## How references are found
+## About
 
-The body of SKILL.md (everything after the frontmatter) is scanned line by line for three kinds of path:
-
-- Markdown link and image targets, `[text](target)`. URLs, `mailto:`, anything with a scheme and `#anchor`-only targets are ignored; `#anchor` and `?query` suffixes are stripped and `%20`-style escapes are decoded.
-- Inline code spans. A span such as `python scripts/convert.py` is split into words and each word is tested.
-- Words inside fenced code blocks.
-
-A code or fenced word counts as a path when it contains a `/` or ends in `.py .sh .js .ts .md .json .yaml .yml .txt .csv .html`, has no glob or shell characters (`*?{}<>$`), and does not start with `-`.
-
-Limits:
-
-- SL101 checks a link target whatever it points at. A code or fenced path is checked only when its first part is a file or folder in the skill folder, or one of `scripts/`, `references/`, `assets/`, `templates/`. Examples such as `src/app.py` therefore stay quiet.
-- SL102 looks at link targets only. `../x` or `/tmp/out.txt` in a command is usually an example of the user's own files.
-- SL103 needs the file to exist and checks `.sh` and `.py` files only.
-- SL104 is about the folder, not a line of SKILL.md, so it always reports at line 1. A file counts as referenced if its relative path appears anywhere in SKILL.md.
-- Paths built at run time (`scripts/$NAME.py`) are not followed.
-
-The sample in `samples/references` has one missing script and one unused asset:
-
-```
-$ skilllint check samples/references --exit-zero
-samples/references/report-builder/SKILL.md:1: info SL104 bundled file is never referenced: assets/logo.txt
-samples/references/report-builder/SKILL.md:10: error SL101 referenced file does not exist: scripts/convert.py
-Checked 1 skills: 1 errors, 0 warnings, 0 suppressed
-```
+This project was planned and built by an autonomous multi-agent pipeline (AutonomousLab) under the owner's account.
