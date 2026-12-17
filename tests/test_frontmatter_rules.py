@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from conftest import GOOD_DESCRIPTION, findings_for, make_skill
 
 from skilllint.rules import RULES, run_rules
@@ -77,6 +78,25 @@ def test_sl005_name_over_64_characters(tmp_path):
     name = "a" * 65
     text = f"---\nname: {name}\ndescription: Does a thing.\n---\n"
     assert len(messages_for(tmp_path, text, "SL005", folder=name)) == 1
+
+
+@pytest.mark.parametrize("name_value", ["[a, b]", "{a: 1}"])
+def test_collection_name_is_one_sl005_finding_and_no_sl006(name_value, tmp_path):
+    text = f"---\nname: {name_value}\ndescription: {GOOD_DESCRIPTION}\n---\n"
+    findings = findings_for(tmp_path, text, folder="listed")
+    name_findings = [f for f in findings if f.rule_id in {"SL005", "SL006"}]
+    assert [(f.rule_id, f.line, f.message) for f in name_findings] == [
+        ("SL005", 2, "name must be a string, not a list or mapping")
+    ]
+
+
+def test_yaml_alias_bomb_in_name_is_reported_without_echoing_it(tmp_path):
+    levels = [f"l{depth}: &l{depth} [{', '.join([f'*l{depth - 1}'] * 9)}]" for depth in range(1, 7)]
+    frontmatter = "\n".join(["l0: &l0 [x, x, x, x, x, x, x, x, x]", *levels, "name: *l6"])
+    text = f"---\n{frontmatter}\ndescription: {GOOD_DESCRIPTION}\n---\n"
+    messages = [f.message for f in findings_for(tmp_path, text, folder="bomb")]
+    assert "name must be a string, not a list or mapping" in messages
+    assert all(len(message) < 200 for message in messages)
 
 
 def test_sl006_name_differs_from_folder(tmp_path):

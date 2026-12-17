@@ -1,10 +1,12 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from conftest import make_skill
+from conftest import GOOD_DESCRIPTION, ROOMS_DESCRIPTION, make_skill
 
-from skilllint.cli import main
+from skilllint.cli import main, run
 
 SAMPLES = Path(__file__).parent.parent / "samples" / "frontmatter"
 OVERLAP_SAMPLES = Path(__file__).parent.parent / "samples" / "overlap"
@@ -140,3 +142,66 @@ def test_unknown_format_or_threshold_is_a_usage_error(capsys):
 def test_missing_path_is_a_usage_error(capsys, tmp_path):
     assert main(["check", str(tmp_path / "nope")]) == 2
     assert "does not exist" in capsys.readouterr().err
+
+
+def test_clean_skills_pass_even_at_the_strictest_threshold(tmp_path, capsys):
+    make_skill(
+        tmp_path / "skills",
+        "report-builder",
+        f"---\nname: report-builder\ndescription: {GOOD_DESCRIPTION}\n---\n"
+        "Run `python scripts/build.py`.\n",
+        {"scripts/build.py": "#!/usr/bin/env python3\nprint(1)\n"},
+    )
+    make_skill(
+        tmp_path / "skills",
+        "rooms",
+        f"---\nname: rooms\ndescription: {ROOMS_DESCRIPTION}\n---\n# Skill\n",
+    )
+
+    assert main(["check", str(tmp_path), "--fail-on", "info"]) == 0
+    summary_line = capsys.readouterr().out.strip().splitlines()[-1]
+    assert summary_line == "Checked 2 skills: 0 errors, 0 warnings, 0 suppressed"
+
+
+def test_empty_string_path_is_an_error_not_a_silent_check_of_the_working_directory(
+    tmp_path, monkeypatch, capsys
+):
+    make_skill(tmp_path, "good", f"---\nname: good\ndescription: {GOOD_DESCRIPTION}\n---\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["check", ""]) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("skilllint:")
+
+
+def test_run_exits_one_with_stdout_redirected_when_the_pipe_is_broken(monkeypatch):
+    def broken_main():
+        raise BrokenPipeError
+
+    redirected = []
+    monkeypatch.setattr("skilllint.cli.main", broken_main)
+    monkeypatch.setattr("skilllint.cli.os.dup2", lambda source, target: redirected.append(target))
+
+    with pytest.raises(SystemExit) as raised:
+        run()
+
+    assert raised.value.code == 1
+    assert len(redirected) == 1
+
+
+def test_console_entry_point_ends_quietly_when_the_output_pipe_closes():
+    process = subprocess.Popen(
+        [sys.executable, "-c", "from skilllint.cli import run; run()", "rules"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+    )
+    process.stdout.close()
+    stderr = process.stderr.read()
+    process.stderr.close()
+    process.wait(timeout=30)
+
+    assert b"BrokenPipeError" not in stderr
+    assert b"Traceback" not in stderr

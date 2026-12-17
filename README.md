@@ -113,15 +113,17 @@ jobs:
 
 ## Pre-commit
 
-Add skilllint to `.pre-commit-config.yaml`. The hook runs `skilllint check .` whenever a `SKILL.md`, a `.skilllint.toml` or a file under `scripts/`, `references/` or `assets/` changes.
+Add skilllint to `.pre-commit-config.yaml`, replacing `rev` with the latest release tag. The hook runs `skilllint check .` whenever a `SKILL.md`, a `.skilllint.toml` or a file under `scripts/`, `references/` or `assets/` changes.
 
 ```yaml
 repos:
   - repo: https://github.com/Mohid-Hameed/skilllint
-    rev: v0.1.0
+    rev: REPLACE_WITH_LATEST_TAG
     hooks:
       - id: skilllint
 ```
+
+The hook's `files` pattern is `(^|/)(SKILL\.md|\.skilllint\.toml)$|(^|/)(scripts|references|assets)/`. It differs from the plain `SKILL\.md$|/(scripts|references|assets)/` in three ways. The anchors stop `OLD_SKILL.md` from matching. `scripts/` at the repository root matches, which a leading `/` would miss. A change to `.skilllint.toml` re-runs the check, because it can disable rules or change severities.
 
 ## Trigger quality
 

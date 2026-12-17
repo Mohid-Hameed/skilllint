@@ -23,6 +23,20 @@ def _is_missing(skill: Skill, key: str) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
+def _is_collection_name(skill: Skill) -> bool:
+    name = skill.frontmatter.get("name")
+    return _has_usable_frontmatter(skill) and isinstance(name, list | dict)
+
+
+def _name_text(skill: Skill) -> str | None:
+    """The name as text, or None when it is absent, blank or a list or mapping."""
+    if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
+        return None
+    if _is_collection_name(skill):
+        return None
+    return str(skill.frontmatter["name"])
+
+
 @rule(
     "SL001",
     "missing-frontmatter",
@@ -88,14 +102,13 @@ def check_has_description(skill: Skill) -> Iterator[Problem]:
     "leading or trailing hyphen.",
 )
 def check_name_format(skill: Skill) -> Iterator[Problem]:
-    if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
-        return
-    raw_name = skill.frontmatter["name"]
-    if isinstance(raw_name, list | dict):
+    if _is_collection_name(skill):
         # Echoing a collection would copy it into the report; aliases can expand to megabytes.
         yield skill.key_lines.get("name", 1), "name must be a string, not a list or mapping"
         return
-    name = str(raw_name)
+    name = _name_text(skill)
+    if name is None:
+        return
     if len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):
         yield (
             skill.key_lines.get("name", 1),
@@ -114,13 +127,8 @@ def check_name_format(skill: Skill) -> Iterator[Problem]:
     "Rename the folder or change name so the two are identical.",
 )
 def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
-    if not _has_usable_frontmatter(skill) or _is_missing(skill, "name"):
-        return
-    raw_name = skill.frontmatter["name"]
-    if isinstance(raw_name, list | dict):
-        return
-    name = str(raw_name)
-    if name != skill.folder.name:
+    name = _name_text(skill)
+    if name is not None and name != skill.folder.name:
         yield (
             skill.key_lines.get("name", 1),
             f"name '{name}' does not match folder name '{skill.folder.name}'",

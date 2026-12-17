@@ -148,6 +148,10 @@ def run() -> NoReturn:
     except BrokenPipeError:
         # Point stdout at devnull so the interpreter's exit-time flush does not print a
         # second error (for example after `skilllint rules | head`).
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(devnull, sys.stdout.fileno())
+        finally:
+            os.close(devnull)
         exit_code = 1
     sys.exit(exit_code)
