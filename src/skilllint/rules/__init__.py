@@ -16,24 +16,22 @@ SetCheck = Callable[[list[Skill]], Iterable[SetProblem]]
 
 
 @dataclass(frozen=True)
-class Rule:
+class RuleDescriptor:
     id: str
     slug: str
     severity: Severity
     summary: str
     rationale: str
     fix: str
+
+
+@dataclass(frozen=True)
+class Rule(RuleDescriptor):
     check: SkillCheck
 
 
 @dataclass(frozen=True)
-class SetRule:
-    id: str
-    slug: str
-    severity: Severity
-    summary: str
-    rationale: str
-    fix: str
+class SetRule(RuleDescriptor):
     check: SetCheck
 
 

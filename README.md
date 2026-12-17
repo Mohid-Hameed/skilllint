@@ -4,13 +4,23 @@ Lint agent skill folders offline.
 
 Agent skills fail silently: bad frontmatter means the skill never loads, and a dead file path makes the agent run a command that does not exist. Vague or near-identical descriptions mean the agent never picks the skill, or picks the wrong one.
 
+## Install
+
+From a checkout, with Python 3.11 or newer:
+
+```
+uv tool install .
+```
+
+or `pip install .`. Both put a `skilllint` command on the path. The only runtime dependency is PyYAML.
+
 ## Usage
 
 ```
-skilllint check [PATH ...] [--format text|json|sarif] [--fail-on error|warning|info|never] [--exit-zero]
+skilllint check [PATH ...] [--format text|json|sarif] [--fail-on error|warning|info|never] [--exit-zero] [--config PATH]
 ```
 
-`check` takes SKILL.md files or directories (default: the current directory) and searches directories recursively, skipping `.git`, `node_modules` and `.venv`. Each problem is printed as `path:line: severity rule-id message`, followed by a summary line. The summary always uses the plural wording ("1 errors").
+`check` takes SKILL.md files or directories (default: the current directory) and searches directories recursively, skipping `.git`, `node_modules` and `.venv`. Each problem is printed as `path:line: severity rule-id message`, followed by a summary line. The summary always uses the plural wording ("1 errors"). It counts errors, warnings and suppressions only: info findings are printed but not counted, and `--format json` reports them as `infos`.
 
 ```
 $ skilllint check samples/frontmatter --exit-zero
@@ -132,7 +142,7 @@ The agent picks a skill from its `description`, so these rules check the text wi
 - SL201 counts whitespace-separated words and wants at least 8.
 - SL202 reports the first of these phrases, matched as whole words and ignoring case, across line folds: `helps with`, `a skill for`, `various`, `stuff`, `things`, `etc`, `and more`, `misc`. `etcd` does not match `etc`.
 - SL203 looks for one of `use when`, `use this when`, `use for`, `when the user`, `when asked`.
-- SL204 lowercases each description, keeps words of three or more letters, drops common filler (`the`, `and`, `with`, `use`, `when`, `user`, `skill` and similar) and compares the word sets of every pair of skills in the run by Jaccard similarity (shared words divided by all words). Pairs at 0.50 or above are reported once, on the skill whose path sorts later, naming the earlier one. If two checked skills share a folder name, the earlier one is named by its folder path below the skills' common parent directory.
+- SL204 lowercases each description, keeps words of three or more letters, drops common filler (`the`, `and`, `with`, `use`, `when`, `user`, `skill` and similar) and compares the word sets of every pair of skills in the run by Jaccard similarity (shared words divided by all words). Pairs at 0.50 or above are reported once, on the skill whose path sorts later, naming the earlier one. If two checked skills share a folder name, the earlier one is named by its folder path as given on the command line.
 
 The two skills in `samples/overlap` describe nearly the same job:
 

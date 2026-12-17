@@ -104,14 +104,14 @@ def check_has_description(skill: Skill) -> Iterator[Problem]:
 def check_name_format(skill: Skill) -> Iterator[Problem]:
     if _is_collection_name(skill):
         # Echoing a collection would copy it into the report; aliases can expand to megabytes.
-        yield skill.key_lines.get("name", 1), "name must be a string, not a list or mapping"
+        yield skill.key_line("name"), "name must be a string, not a list or mapping"
         return
     name = _name_text(skill)
     if name is None:
         return
     if len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):
         yield (
-            skill.key_lines.get("name", 1),
+            skill.key_line("name"),
             f"name '{name}' must be lowercase letters, digits and hyphens, "
             f"at most {MAX_NAME_LENGTH} characters",
         )
@@ -130,7 +130,7 @@ def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
     name = _name_text(skill)
     if name is not None and name != skill.folder.name:
         yield (
-            skill.key_lines.get("name", 1),
+            skill.key_line("name"),
             f"name '{name}' does not match folder name '{skill.folder.name}'",
         )
 
@@ -148,7 +148,7 @@ def check_name_matches_folder(skill: Skill) -> Iterator[Problem]:
 def check_description_length(skill: Skill) -> Iterator[Problem]:
     description = skill.frontmatter.get("description") if _has_usable_frontmatter(skill) else None
     if isinstance(description, str) and len(description) > MAX_DESCRIPTION_LENGTH:
-        yield skill.key_lines.get("description", 1), "description is longer than 1024 characters"
+        yield skill.key_line("description"), "description is longer than 1024 characters"
 
 
 @rule(
@@ -165,4 +165,4 @@ def check_known_keys(skill: Skill) -> Iterator[Problem]:
         return
     for key in skill.frontmatter:
         if key not in ALLOWED_KEYS:
-            yield skill.key_lines.get(str(key), 1), f"unknown frontmatter key '{key}'"
+            yield skill.key_line(str(key)), f"unknown frontmatter key '{key}'"
